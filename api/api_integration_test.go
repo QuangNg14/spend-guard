@@ -17,21 +17,21 @@ import (
 	"github.com/QuangNg14/spend-guard/store"
 )
 
-type client struct {
+type caller struct {
 	t   *testing.T
 	url string
 }
 
-func newClient(t *testing.T) (*client, *Server) {
+func newClient(t *testing.T) (*caller, *Server) {
 	db, _ := pgtest.New(t)
 	s := &Server{DB: db}
 	srv := httptest.NewServer(s.Routes())
 	t.Cleanup(srv.Close)
-	return &client{t, srv.URL}, s
+	return &caller{t, srv.URL}, s
 }
 
 // call sends body as JSON and decodes the response into out when out is not nil.
-func (c *client) call(method, path string, body, out any) int {
+func (c *caller) call(method, path string, body, out any) int {
 	c.t.Helper()
 	b, _ := json.Marshal(body)
 	req, _ := http.NewRequest(method, c.url+path, bytes.NewReader(b))

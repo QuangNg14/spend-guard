@@ -8,15 +8,21 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.temporal.io/sdk/client"
 
 	"github.com/QuangNg14/spend-guard/policy"
 	"github.com/QuangNg14/spend-guard/store"
 )
 
 type Server struct {
-	DB *pgxpool.Pool
+	DB                *pgxpool.Pool
+	Temporal          client.Client
+	TaskQueue         string
+	ApprovalTimeout   time.Duration
+	EscalationTimeout time.Duration
 }
 
 func (s *Server) Routes() http.Handler {
@@ -25,6 +31,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/policy", s.putPolicy)
 	mux.HandleFunc("POST /api/transactions", s.postTransaction)
 	mux.HandleFunc("GET /api/transactions", s.listTransactions)
+	mux.HandleFunc("POST /api/expenses", s.postExpense)
+	mux.HandleFunc("GET /api/expenses", s.listExpenses)
+	mux.HandleFunc("GET /api/expenses/{id}", s.getExpense)
+	mux.HandleFunc("POST /api/expenses/{id}/approval", s.approveExpense)
 	mux.HandleFunc("GET /api/ledger", s.listLedger)
 	mux.HandleFunc("GET /api/audit", s.listAudit)
 	mux.Handle("GET /", http.FileServer(http.Dir("web/dist")))

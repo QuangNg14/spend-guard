@@ -12,6 +12,8 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+# Temporal CLI 1.10.1 (Temporal Server 1.32.2), pinned by digest.
+TEMPORAL_IMAGE = "temporalio/temporal@sha256:b228dadf9cdb6c7c02a1394b89dd76f827aac9760e458fce42f0899a10141225"
 
 
 def pg_bin() -> Path:
@@ -46,6 +48,25 @@ def wait_for_port(addr: str, proc: subprocess.Popen) -> None:
     raise SystemExit(f"nothing listening on {addr} after 30 seconds")
 
 
+def start_temporal(env: dict) -> str:
+    """Start a throwaway, in-memory Temporal dev server on loopback ports and return its container name."""
+    port, ui = free_port(), free_port()
+    name = f"spend-guard-temporal-{port}"
+    subprocess.run(["docker", "run", "--rm", "-d", "--name", name, "-p", f"127.0.0.1:{port}:7233",
+                    "-p", f"127.0.0.1:{ui}:8233", TEMPORAL_IMAGE, "server", "start-dev", "--ip", "0.0.0.0"],
+                   check=True, stdout=subprocess.DEVNULL)
+    deadline = time.monotonic() + 60
+    while subprocess.run(["docker", "exec", name, "temporal", "operator", "namespace", "describe", "default"],
+                         capture_output=True).returncode != 0:
+        if time.monotonic() > deadline:
+            subprocess.run(["docker", "stop", name], stdout=subprocess.DEVNULL, check=False)
+            raise SystemExit("Temporal dev server did not become ready within 60 seconds")
+        time.sleep(1)
+    env["TEMPORAL_ADDRESS"] = f"127.0.0.1:{port}"
+    env["TEMPORAL_UI"] = f"127.0.0.1:{ui}"
+    return name
+
+
 def run(mode: str) -> None:
     bin_dir = pg_bin()
     suffix = ".exe" if os.name == "nt" else ""
@@ -73,22 +94,31 @@ def run(mode: str) -> None:
                        env=env, check=True)
         env["DATABASE_URL"] = f"postgres://spend_guard:{password}@127.0.0.1:{port}/postgres?sslmode=disable"
         sh(["go", "build", "-trimpath", "-o", str(root / "bin") + os.sep, "./cmd/..."], env)
-        server = str(root / "bin" / ("server" + suffix))
-        if mode == "test":
-            sh(["go", "test", "-tags=integration", "-count=1", "./..."], env)
-        elif mode == "e2e":
-            sh(["npm", "run", "build"], env, ROOT / "web")
-            env["LISTEN_ADDR"] = f"127.0.0.1:{free_port()}"
-            env["BASE_URL"] = "http://" + env["LISTEN_ADDR"]
-            proc = subprocess.Popen([server], cwd=ROOT, env=env)
-            try:
-                wait_for_port(env["LISTEN_ADDR"], proc)
+        server, worker = (str(root / "bin" / (name + suffix)) for name in ("server", "worker"))
+        env["WORKER_BIN"] = worker
+        temporal = start_temporal(env)
+        procs: list[subprocess.Popen] = []
+        try:
+            if mode == "test":
+                sh(["go", "test", "-tags=integration", "-count=1", "./..."], env)
+                return
+            if mode == "e2e":
+                sh(["npm", "run", "build"], env, ROOT / "web")
+                env["LISTEN_ADDR"] = f"127.0.0.1:{free_port()}"
+                env["BASE_URL"] = "http://" + env["LISTEN_ADDR"]
+            procs.append(subprocess.Popen([worker], cwd=ROOT, env=env))
+            procs.append(subprocess.Popen([server], cwd=ROOT, env=env))
+            wait_for_port(env.get("LISTEN_ADDR", "127.0.0.1:8080"), procs[-1])
+            if mode == "e2e":
                 sh(["npx", "playwright", "test"], env, ROOT / "web")
-            finally:
-                proc.terminate()
-                proc.wait()
-        else:
-            sh([server], env)
+            else:
+                print(f"Temporal UI: http://{env['TEMPORAL_UI']}  (Ctrl-C stops everything)", flush=True)
+                procs[-1].wait()
+        finally:
+            for p in procs:
+                p.terminate()
+                p.wait()
+            subprocess.run(["docker", "stop", temporal], stdout=subprocess.DEVNULL, check=False)
     finally:
         if (data / "postmaster.pid").exists():
             # If shutdown fails, leave this exact directory for inspection instead of deleting a live cluster.

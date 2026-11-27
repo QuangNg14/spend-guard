@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { ExpensesPage } from "./ExpensesPage";
 import { LedgerPage } from "./LedgerPage";
 import { PolicyPage } from "./PolicyPage";
 import { TransactionsPage } from "./TransactionsPage";
 import "./styles.css";
 
-const tabs = ["Policy", "Transactions", "Ledger & audit"] as const;
+const tabs = ["Policy", "Transactions", "Expenses", "Ledger & audit"] as const;
 type Tab = (typeof tabs)[number];
 
 function App() {
@@ -30,6 +31,7 @@ function App() {
       <main>
         {tab === "Policy" && <PolicyPage actor={actor} />}
         {tab === "Transactions" && <TransactionsPage />}
+        {tab === "Expenses" && <ExpensesPage actor={actor} />}
         {tab === "Ledger & audit" && <LedgerPage />}
       </main>
     </>

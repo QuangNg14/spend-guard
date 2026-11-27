@@ -50,6 +50,26 @@ CREATE TABLE audit_log (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Current state of each expense workflow; its history lives in ledger_entries and audit_log.
+CREATE TABLE expenses (
+    id             text PRIMARY KEY,
+    employee       text NOT NULL,
+    receipt_text   text NOT NULL,
+    status         text NOT NULL DEFAULT 'submitted'
+        CHECK (status IN ('submitted', 'needs_approval', 'escalated', 'approved', 'rejected', 'declined', 'posted')),
+    merchant       text,
+    receipt_date   text,
+    currency       text,
+    amount_cents   bigint,
+    explanation    text,
+    category       text,
+    outcome        text,
+    reasons        text[],
+    policy_version bigint REFERENCES policy_versions (version),
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    updated_at     timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TRIGGER policy_versions_append_only BEFORE UPDATE OR DELETE ON policy_versions
     FOR EACH ROW EXECUTE FUNCTION reject_change();
 CREATE TRIGGER card_transactions_append_only BEFORE UPDATE OR DELETE ON card_transactions
@@ -68,4 +88,4 @@ CREATE TRIGGER audit_log_no_truncate BEFORE TRUNCATE ON audit_log
     FOR EACH STATEMENT EXECUTE FUNCTION reject_change();
 
 INSERT INTO policy_versions (category_limits, blocked_merchants, receipt_required_cents, created_by)
-VALUES ('{"meals": 7500, "travel": 50000, "software": 20000, "office": 15000}', '{}', 2500, 'seed');
+VALUES ('{"meals": 7500, "travel": 50000, "lodging": 30000, "software": 20000, "office": 15000}', '{}', 2500, 'seed');
