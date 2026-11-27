@@ -1,0 +1,104 @@
+// Package policy decides whether a single spend is allowed under a spend policy.
+package policy
+
+import (
+	"fmt"
+	"strings"
+)
+
+type Policy struct {
+	Version              int64            `json:"version"`
+	CategoryLimits       map[string]int64 `json:"categoryLimits"`
+	BlockedMerchants     []string         `json:"blockedMerchants"`
+	ReceiptRequiredCents int64            `json:"receiptRequiredCents"`
+}
+
+type Spend struct {
+	Merchant    string `json:"merchant"`
+	Category    string `json:"category"`
+	AmountCents int64  `json:"amountCents"`
+	Currency    string `json:"currency"`
+}
+
+type Outcome string
+
+const (
+	Approved      Outcome = "approved"
+	NeedsApproval Outcome = "needs_approval"
+	Declined      Outcome = "declined"
+)
+
+type Decision struct {
+	Outcome         Outcome  `json:"outcome"`
+	ReceiptRequired bool     `json:"receiptRequired"`
+	Reasons         []string `json:"reasons"`
+	PolicyVersion   int64    `json:"policyVersion"`
+}
+
+// Evaluate applies every rule and returns the most severe outcome with a reason for each rule that fired.
+func Evaluate(p Policy, s Spend) Decision {
+	d := Decision{Outcome: Approved, PolicyVersion: p.Version}
+	escalate := func(o Outcome, reason string) {
+		if o == Declined || d.Outcome == Approved {
+			d.Outcome = o
+		}
+		d.Reasons = append(d.Reasons, reason)
+	}
+
+	for _, m := range p.BlockedMerchants {
+		if strings.EqualFold(strings.TrimSpace(m), strings.TrimSpace(s.Merchant)) {
+			escalate(Declined, fmt.Sprintf("merchant %q is blocked", s.Merchant))
+		}
+	}
+	limit, known := p.CategoryLimits[s.Category]
+	switch {
+	case s.Category == "":
+		escalate(NeedsApproval, "merchant category is unknown")
+	case !known:
+		escalate(Declined, fmt.Sprintf("category %q is not allowed", s.Category))
+	case s.Currency != "USD":
+		escalate(NeedsApproval, fmt.Sprintf("%s spend needs review because limits are in USD", s.Currency))
+	case s.AmountCents > limit:
+		escalate(NeedsApproval, fmt.Sprintf("%s exceeds the %s limit of %s", Dollars(s.AmountCents), s.Category, Dollars(limit)))
+	}
+	if d.Outcome == Approved {
+		d.Reasons = append(d.Reasons, fmt.Sprintf("within the %s limit of %s", s.Category, Dollars(limit)))
+	}
+	if s.AmountCents >= p.ReceiptRequiredCents {
+		d.ReceiptRequired = true
+		d.Reasons = append(d.Reasons, fmt.Sprintf("receipt required at or above %s", Dollars(p.ReceiptRequiredCents)))
+	}
+	return d
+}
+
+// Validate rejects a policy an admin should not be able to save.
+func (p Policy) Validate() error {
+	if len(p.CategoryLimits) == 0 {
+		return fmt.Errorf("at least one category limit is required")
+	}
+	for c, limit := range p.CategoryLimits {
+		if c == "" || c != strings.ToLower(strings.TrimSpace(c)) {
+			return fmt.Errorf("category %q must be lowercase with no surrounding spaces", c)
+		}
+		if limit < 0 {
+			return fmt.Errorf("limit for %q must not be negative", c)
+		}
+	}
+	for _, m := range p.BlockedMerchants {
+		if strings.TrimSpace(m) == "" {
+			return fmt.Errorf("blocked merchant names must not be empty")
+		}
+	}
+	if p.ReceiptRequiredCents < 0 {
+		return fmt.Errorf("receipt threshold must not be negative")
+	}
+	return nil
+}
+
+func Dollars(cents int64) string {
+	sign := ""
+	if cents < 0 {
+		sign, cents = "-", -cents
+	}
+	return fmt.Sprintf("%s$%d.%02d", sign, cents/100, cents%100)
+}

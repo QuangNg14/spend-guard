@@ -1,0 +1,71 @@
+-- Policy versions, card transactions, ledger entries and the audit log are append-only.
+
+CREATE FUNCTION reject_change() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION '% is append-only', TG_TABLE_NAME;
+END
+$$;
+
+CREATE TABLE policy_versions (
+    version                bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    -- Each edit names the version it replaced; UNIQUE rejects a second edit made from the same stale version.
+    previous_version       bigint UNIQUE REFERENCES policy_versions (version),
+    category_limits        jsonb NOT NULL,
+    blocked_merchants      text[] NOT NULL,
+    receipt_required_cents bigint NOT NULL CHECK (receipt_required_cents >= 0),
+    created_by             text NOT NULL,
+    created_at             timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE card_transactions (
+    id               text PRIMARY KEY,
+    merchant         text NOT NULL,
+    category         text NOT NULL,
+    amount_cents     bigint NOT NULL CHECK (amount_cents > 0),
+    currency         text NOT NULL,
+    outcome          text NOT NULL CHECK (outcome IN ('approved', 'needs_approval', 'declined')),
+    receipt_required boolean NOT NULL,
+    reasons          text[] NOT NULL,
+    policy_version   bigint NOT NULL REFERENCES policy_versions (version),
+    created_at       timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE ledger_entries (
+    id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    idempotency_key text NOT NULL UNIQUE,
+    source          text NOT NULL,
+    account         text NOT NULL,
+    amount_cents    bigint NOT NULL CHECK (amount_cents <> 0),
+    currency        text NOT NULL,
+    reverses        bigint UNIQUE REFERENCES ledger_entries (id),
+    created_at      timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE audit_log (
+    id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    actor      text NOT NULL,
+    action     text NOT NULL,
+    subject    text NOT NULL,
+    detail     jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TRIGGER policy_versions_append_only BEFORE UPDATE OR DELETE ON policy_versions
+    FOR EACH ROW EXECUTE FUNCTION reject_change();
+CREATE TRIGGER card_transactions_append_only BEFORE UPDATE OR DELETE ON card_transactions
+    FOR EACH ROW EXECUTE FUNCTION reject_change();
+CREATE TRIGGER ledger_entries_append_only BEFORE UPDATE OR DELETE ON ledger_entries
+    FOR EACH ROW EXECUTE FUNCTION reject_change();
+CREATE TRIGGER audit_log_append_only BEFORE UPDATE OR DELETE ON audit_log
+    FOR EACH ROW EXECUTE FUNCTION reject_change();
+CREATE TRIGGER policy_versions_no_truncate BEFORE TRUNCATE ON policy_versions
+    FOR EACH STATEMENT EXECUTE FUNCTION reject_change();
+CREATE TRIGGER card_transactions_no_truncate BEFORE TRUNCATE ON card_transactions
+    FOR EACH STATEMENT EXECUTE FUNCTION reject_change();
+CREATE TRIGGER ledger_entries_no_truncate BEFORE TRUNCATE ON ledger_entries
+    FOR EACH STATEMENT EXECUTE FUNCTION reject_change();
+CREATE TRIGGER audit_log_no_truncate BEFORE TRUNCATE ON audit_log
+    FOR EACH STATEMENT EXECUTE FUNCTION reject_change();
+
+INSERT INTO policy_versions (category_limits, blocked_merchants, receipt_required_cents, created_by)
+VALUES ('{"meals": 7500, "travel": 50000, "software": 20000, "office": 15000}', '{}', 2500, 'seed');
