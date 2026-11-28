@@ -42,7 +42,7 @@ func Workflow(ctx workflow.Context, in Input) (Result, error) {
 	var a *Activities
 	retry := &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: 30 * time.Second}
 	quick := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 10 * time.Second, RetryPolicy: retry})
-	slow := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 5 * time.Minute, RetryPolicy: retry})
+	slow := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 15 * time.Minute, RetryPolicy: retry})
 
 	var fields receipt.Fields
 	if err := workflow.ExecuteActivity(slow, a.Extract, in.ExpenseID).Get(ctx, &fields); err != nil {
@@ -112,7 +112,7 @@ func (a *Activities) Extract(ctx context.Context, expenseID string) (receipt.Fie
 }
 
 func (a *Activities) Evaluate(ctx context.Context, expenseID string, f receipt.Fields) (policy.Decision, error) {
-	return store.DecideExpense(ctx, a.DB, expenseID, Spend(f))
+	return store.DecideExpense(ctx, a.DB, expenseID, f.Spend())
 }
 
 func (a *Activities) Escalate(ctx context.Context, expenseID string) error {
@@ -129,9 +129,4 @@ func (a *Activities) Post(ctx context.Context, expenseID string) (int64, error) 
 		os.Exit(3)
 	}
 	return entry, err
-}
-
-// Spend maps extracted receipt fields to the spend the policy evaluates; the category comes from the merchant directory.
-func Spend(f receipt.Fields) policy.Spend {
-	return policy.Spend{Merchant: f.Merchant, Category: receipt.Category(f.Merchant), AmountCents: f.TotalCents, Currency: f.Currency}
 }

@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "85186104c9afed9d6a71c1c2333e7856806b8fe26212ef10da2fb996c2e1d5d1",
+   "response": {
+    "id": "chatcmpl-612",
+    "object": "chat.completion",
+    "created": 1795831830,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_nl4uwa8g",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"HARBORVIEW INN\"}"
+         }
+        },
+        {
+         "id": "call_f6nyfzot",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":45600,\"currency\":\"USD\",\"merchant\":\"HARBORVIEW INN\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 618,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 70,
+     "total_tokens": 688
+    }
+   },
+   "latencyMs": 7655
+  },
+  {
+   "requestSha256": "431029418e6e53da49ba5594bdc6a55d2de7ebdb911fc498a389273f0d626a00",
+   "response": {
+    "id": "chatcmpl-469",
+    "object": "chat.completion",
+    "created": 1795831841,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"HARBORVIEW INN\", \"date\": \"2026-10-29\", \"currency\": \"USD\", \"total_cents\": 45600, \"explanation\": \"The lodging expense of $4.56 is categorized as lodging but needs approval as it exceeds the limit and the receipt amount is below the threshold requiring documentation.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 769,
+     "prompt_tokens_details": {
+      "cached_tokens": 634
+     },
+     "completion_tokens": 83,
+     "total_tokens": 852
+    }
+   },
+   "latencyMs": 10911
+  }
+ ]
+}

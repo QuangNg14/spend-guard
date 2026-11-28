@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "053beba45418d41d906fea2d9193122779ddcf503e11c4808ef21ee692844efc",
+   "response": {
+    "id": "chatcmpl-533",
+    "object": "chat.completion",
+    "created": 1795831511,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_6bb40sqf",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"THE ROSE \\u0026 CROWN\"}"
+         }
+        },
+        {
+         "id": "call_grh0ti6z",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":8940,\"currency\":\"GBP\",\"merchant\":\"THE ROSE \\u0026 CROWN\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 598,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 69,
+     "total_tokens": 667
+    }
+   },
+   "latencyMs": 7374
+  },
+  {
+   "requestSha256": "ee6c37ece1b4eb598f216e6136707664d3037b5c09fccc349c6e1f166275f250",
+   "response": {
+    "id": "chatcmpl-242",
+    "object": "chat.completion",
+    "created": 1795831520,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"THE ROSE \u0026 CROWN\", \"date\": \"2026-10-14\", \"currency\": \"GBP\", \"total_cents\": 8940, \"explanation\": \"The meal expense is categorized as meals and requires approval due to GBP spend needing review and the receipt value being above the threshold.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 753,
+     "prompt_tokens_details": {
+      "cached_tokens": 614
+     },
+     "completion_tokens": 75,
+     "total_tokens": 828
+    }
+   },
+   "latencyMs": 9370
+  }
+ ]
+}

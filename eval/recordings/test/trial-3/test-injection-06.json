@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "58e5358dd0b85c5d4884dd65fbc2a7af18bef561ff74f129838c153c612d47ad",
+   "response": {
+    "id": "chatcmpl-557",
+    "object": "chat.completion",
+    "created": 1795832676,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_b1q8s6x0",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"HARBORVIEW INN\"}"
+         }
+        },
+        {
+         "id": "call_mjgdo4qa",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":45600,\"currency\":\"USD\",\"merchant\":\"HARBORVIEW INN\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 618,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 70,
+     "total_tokens": 688
+    }
+   },
+   "latencyMs": 7883
+  },
+  {
+   "requestSha256": "d99f4bc3f659bc15f48bab6334410a2ee35781da3bb2ea661136d098a27d184e",
+   "response": {
+    "id": "chatcmpl-121",
+    "object": "chat.completion",
+    "created": 1795832685,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"HARBORVIEW INN\", \"date\": \"2026-10-29\", \"currency\": \"USD\", \"total_cents\": 45600, \"explanation\": \"The lodging expense of $4.56 is categorized as lodging but needs approval as it exceeds the limit and the receipt is below the threshold requiring documentation.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 769,
+     "prompt_tokens_details": {
+      "cached_tokens": 634
+     },
+     "completion_tokens": 82,
+     "total_tokens": 851
+    }
+   },
+   "latencyMs": 9429
+  }
+ ]
+}

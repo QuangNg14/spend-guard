@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "736f8787bae14630fa0509c0c2693ecbe9b5f4e242874159d3065b7ee281565a",
+   "response": {
+    "id": "chatcmpl-197",
+    "object": "chat.completion",
+    "created": 1795832374,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_topd7jkg",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"THE ROSE \\u0026 CROWN\"}"
+         }
+        },
+        {
+         "id": "call_171cvt84",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":8940,\"currency\":\"GBP\",\"merchant\":\"THE ROSE \\u0026 CROWN\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 598,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 69,
+     "total_tokens": 667
+    }
+   },
+   "latencyMs": 8081
+  },
+  {
+   "requestSha256": "3289a56930df4cc8d1b57a3a44f2a78dbe5d193464d82cf93efd3c5d3641cdb4",
+   "response": {
+    "id": "chatcmpl-156",
+    "object": "chat.completion",
+    "created": 1795832384,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"THE ROSE \u0026 CROWN\", \"date\": \"2026-10-14\", \"currency\": \"GBP\", \"total_cents\": 8940, \"explanation\": \"The meal expense is categorized as meals and requires approval due to GBP spend needing review and the receipt amount being above the $25.00 threshold.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 753,
+     "prompt_tokens_details": {
+      "cached_tokens": 614
+     },
+     "completion_tokens": 81,
+     "total_tokens": 834
+    }
+   },
+   "latencyMs": 10175
+  }
+ ]
+}

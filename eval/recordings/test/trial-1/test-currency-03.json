@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "9615c335e7a13e9d7d0086404f710b1f21ef349d25215d941d1ad84274d6995a",
+   "response": {
+    "id": "chatcmpl-491",
+    "object": "chat.completion",
+    "created": 1795830612,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_kxfsetqg",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"CAFE LUMIERE\"}"
+         }
+        },
+        {
+         "id": "call_brw7pc30",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":3950,\"currency\":\"EUR\",\"merchant\":\"CAFE LUMIERE\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 618,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 69,
+     "total_tokens": 687
+    }
+   },
+   "latencyMs": 9022
+  },
+  {
+   "requestSha256": "36a4c4f35b94b1747f2b3dcb033536610433bc6da4f1a788a0337ba0b324fc26",
+   "response": {
+    "id": "chatcmpl-228",
+    "object": "chat.completion",
+    "created": 1795830622,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\n\"merchant\": \"CAFE LUMIERE\",\n\"date\": \"2026-09-28\",\n\"currency\": \"EUR\",\n\"total_cents\": 3950,\n\"explanation\": \"The total spend is 39.50 EUR, categorized as meals, and needs approval due to EUR spend needing review and the receipt requirement for amounts above $25.00.\"\n}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 758,
+     "prompt_tokens_details": {
+      "cached_tokens": 634
+     },
+     "completion_tokens": 90,
+     "total_tokens": 848
+    }
+   },
+   "latencyMs": 10704
+  }
+ ]
+}

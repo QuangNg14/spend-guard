@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "1b01d53ea7ead332d56000835781895bbf3c6916e99d2af3daec97e2a041d55d",
+   "response": {
+    "id": "chatcmpl-208",
+    "object": "chat.completion",
+    "created": 1795831552,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_n7haowta",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"THE ROSE \\u0026 CROWN\"}"
+         }
+        },
+        {
+         "id": "call_d09djufk",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":14430,\"currency\":\"GBP\",\"merchant\":\"THE ROSE \\u0026 CROWN\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 616,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 70,
+     "total_tokens": 686
+    }
+   },
+   "latencyMs": 7283
+  },
+  {
+   "requestSha256": "fae1922cc028f1ecb6d325022590b24a0798a3dad97cd84e6929fb9f2ec7c519",
+   "response": {
+    "id": "chatcmpl-732",
+    "object": "chat.completion",
+    "created": 1795831562,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"THE ROSE \u0026 CROWN\", \"date\": \"2026-09-15\", \"currency\": \"GBP\", \"total_cents\": 14430, \"explanation\": \"The total spend is GBP 144.30, categorized as meals, and needs approval due to GBP spend needing review and a receipt requirement.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 772,
+     "prompt_tokens_details": {
+      "cached_tokens": 632
+     },
+     "completion_tokens": 82,
+     "total_tokens": 854
+    }
+   },
+   "latencyMs": 9295
+  }
+ ]
+}

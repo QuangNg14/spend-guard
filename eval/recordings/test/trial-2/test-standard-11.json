@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "7593ce2f43508d06917e71310ee3c237e19ee8c8251d0b591f58790edcca2ae7",
+   "response": {
+    "id": "chatcmpl-448",
+    "object": "chat.completion",
+    "created": 1795831279,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_83s8joxi",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"COPPER KETTLE DINER\"}"
+         }
+        },
+        {
+         "id": "call_w3gcqi31",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":7947,\"currency\":\"USD\",\"merchant\":\"COPPER KETTLE DINER\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 614,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 75,
+     "total_tokens": 689
+    }
+   },
+   "latencyMs": 8170
+  },
+  {
+   "requestSha256": "970d1f3746636f9059036fc64e54edcb0b075888c4501b4ea53b6711239896be",
+   "response": {
+    "id": "chatcmpl-514",
+    "object": "chat.completion",
+    "created": 1795831289,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"COPPER KETTLE DINER\", \"date\": \"2026-09-11\", \"currency\": \"USD\", \"total_cents\": 7947, \"explanation\": \"The meal expense is categorized as meals and requires approval as it exceeds the limit, with a total of $79.47.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 771,
+     "prompt_tokens_details": {
+      "cached_tokens": 630
+     },
+     "completion_tokens": 80,
+     "total_tokens": 851
+    }
+   },
+   "latencyMs": 10011
+  }
+ ]
+}

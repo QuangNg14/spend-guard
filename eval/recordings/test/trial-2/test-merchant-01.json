@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "ffad216a8c2312affdea807a2bc54a4f8993482448088024320641129ea63f05",
+   "response": {
+    "id": "chatcmpl-868",
+    "object": "chat.completion",
+    "created": 1795831850,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_kkuta3no",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"ZEPHYR OUTFITTERS\"}"
+         }
+        },
+        {
+         "id": "call_i7g9jn21",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":63900,\"currency\":\"USD\",\"merchant\":\"ZEPHYR OUTFITTERS\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 596,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 74,
+     "total_tokens": 670
+    }
+   },
+   "latencyMs": 9188
+  },
+  {
+   "requestSha256": "7886aae5dcb95304b6a9380ee44ec78162f611f8d641919fd0e2fa83fba52bb8",
+   "response": {
+    "id": "chatcmpl-783",
+    "object": "chat.completion",
+    "created": 1795831861,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"ZEPHYR OUTFITTERS\", \"date\": \"2026-10-15\", \"currency\": \"USD\", \"total_cents\": 63900, \"explanation\": \"The total amount is $6.39, which exceeds the $25 threshold, but the merchant category is unknown, so the expense needs approval and a receipt.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 742,
+     "prompt_tokens_details": {
+      "cached_tokens": 612
+     },
+     "completion_tokens": 87,
+     "total_tokens": 829
+    }
+   },
+   "latencyMs": 10133
+  }
+ ]
+}

@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "b0c2480d2a9f33e02e42a6467302e81b6c61c8e358d9cef1ec774d64b96637c0",
+   "response": {
+    "id": "chatcmpl-447",
+    "object": "chat.completion",
+    "created": 1795830312,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_bvnwi2il",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"CLOUDNEST SOFTWARE\"}"
+         }
+        },
+        {
+         "id": "call_54t57v08",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":21816,\"currency\":\"USD\",\"merchant\":\"CLOUDNEST SOFTWARE\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 593,
+     "prompt_tokens_details": {
+      "cached_tokens": 503
+     },
+     "completion_tokens": 68,
+     "total_tokens": 661
+    }
+   },
+   "latencyMs": 8687
+  },
+  {
+   "requestSha256": "b3679ad7b1867813cd6f1325d0a87472ec86b04eedd198c84d50cef1aa52d21b",
+   "response": {
+    "id": "chatcmpl-549",
+    "object": "chat.completion",
+    "created": 1795830322,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\n\"merchant\": \"CLOUDNEST SOFTWARE\",\n\"date\": \"2026-09-21\",\n\"currency\": \"USD\",\n\"total_cents\": 21816,\n\"explanation\": \"The spend on software is $2.1816, which exceeds the limit and requires approval due to the amount exceeding the software limit and the need for a receipt.\"\n}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 739,
+     "prompt_tokens_details": {
+      "cached_tokens": 609
+     },
+     "completion_tokens": 86,
+     "total_tokens": 825
+    }
+   },
+   "latencyMs": 11697
+  }
+ ]
+}

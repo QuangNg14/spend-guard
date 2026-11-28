@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "6b46dfb1881566242543aedcd639d1d14bdbf829fbf7747b7d7b2478c3e738de",
+   "response": {
+    "id": "chatcmpl-984",
+    "object": "chat.completion",
+    "created": 1795832644,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_g9i6f2t0",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"SKYLINE AIR\"}"
+         }
+        },
+        {
+         "id": "call_zm9r2ux3",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":450,\"currency\":\"USD\",\"merchant\":\"SKYLINE AIR\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 610,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 64,
+     "total_tokens": 674
+    }
+   },
+   "latencyMs": 7045
+  },
+  {
+   "requestSha256": "cea6e18931da7f4a19d5dc705a75f2717b67c10a64ebc6c354944590e5a6371f",
+   "response": {
+    "id": "chatcmpl-967",
+    "object": "chat.completion",
+    "created": 1795832651,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"SKYLINE AIR\", \"date\": \"2026-11-12\", \"currency\": \"USD\", \"total_cents\": 45000, \"explanation\": \"The expense is within the travel limit of $500.00 and has been approved.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 731,
+     "prompt_tokens_details": {
+      "cached_tokens": 626
+     },
+     "completion_tokens": 69,
+     "total_tokens": 800
+    }
+   },
+   "latencyMs": 7541
+  }
+ ]
+}

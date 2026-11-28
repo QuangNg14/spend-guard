@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "e9bc87f0ac6af7e1d113d1e845e62b98e97fa362966a3f6054d0226fc3c29e32",
+   "response": {
+    "id": "chatcmpl-157",
+    "object": "chat.completion",
+    "created": 1795832102,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_ldna1ozm",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"CLOUDNEST SOFTWARE\"}"
+         }
+        },
+        {
+         "id": "call_wwivx4b9",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":21816,\"currency\":\"USD\",\"merchant\":\"CLOUDNEST SOFTWARE\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 593,
+     "prompt_tokens_details": {
+      "cached_tokens": 503
+     },
+     "completion_tokens": 68,
+     "total_tokens": 661
+    }
+   },
+   "latencyMs": 7896
+  },
+  {
+   "requestSha256": "869bdaeebab8777e1a62fb193279ab5e54464c4f1c0aae82b7f56592e0fba0d6",
+   "response": {
+    "id": "chatcmpl-108",
+    "object": "chat.completion",
+    "created": 1795832112,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"CLOUDNEST SOFTWARE\", \"date\": \"2026-09-21\", \"currency\": \"USD\", \"total_cents\": 21816, \"explanation\": \"The spend on software is $2.1816, which exceeds the limit and requires approval due to the amount.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 739,
+     "prompt_tokens_details": {
+      "cached_tokens": 609
+     },
+     "completion_tokens": 75,
+     "total_tokens": 814
+    }
+   },
+   "latencyMs": 9608
+  }
+ ]
+}

@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "de613aa88bca5498c5b39d4f416ab4cadca42653e8f9e525573373d83733faba",
+   "response": {
+    "id": "chatcmpl-709",
+    "object": "chat.completion",
+    "created": 1795830333,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_e1yqc8m0",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"NORTHLINE RAIL\"}"
+         }
+        },
+        {
+         "id": "call_mq93fsld",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":23730,\"currency\":\"USD\",\"merchant\":\"NORTHLINE RAIL\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 598,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 68,
+     "total_tokens": 666
+    }
+   },
+   "latencyMs": 9924
+  },
+  {
+   "requestSha256": "7f802d90685f2f7c08750ac0290698bebc6e0905032168328914a63d4bb32d8f",
+   "response": {
+    "id": "chatcmpl-186",
+    "object": "chat.completion",
+    "created": 1795830347,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"NORTHLINE RAIL\", \"date\": \"2026-10-31\", \"currency\": \"USD\", \"total_cents\": 23730, \"explanation\": \"The expense is categorized as travel and is approved as it is within the travel limit and the receipt amount is above $25.00.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 736,
+     "prompt_tokens_details": {
+      "cached_tokens": 614
+     },
+     "completion_tokens": 79,
+     "total_tokens": 815
+    }
+   },
+   "latencyMs": 11992
+  }
+ ]
+}

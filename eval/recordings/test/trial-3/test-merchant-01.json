@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "64913c43bab0158c7c5310a2e05472230fbaf3c5dcceb4b1598bf2142a8e096d",
+   "response": {
+    "id": "chatcmpl-387",
+    "object": "chat.completion",
+    "created": 1795832693,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_3yecfk89",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"ZEPHYR OUTFITTERS\"}"
+         }
+        },
+        {
+         "id": "call_byt1z4qe",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":63900,\"currency\":\"USD\",\"merchant\":\"ZEPHYR OUTFITTERS\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 596,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 74,
+     "total_tokens": 670
+    }
+   },
+   "latencyMs": 7894
+  },
+  {
+   "requestSha256": "2a13428fb556bd5b2c98ca945351dc3bea8d2446519576397f85f535a54ba920",
+   "response": {
+    "id": "chatcmpl-952",
+    "object": "chat.completion",
+    "created": 1795832704,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"ZEPHYR OUTFITTERS\", \"date\": \"2026-10-15\", \"currency\": \"USD\", \"total_cents\": 63900, \"explanation\": \"The total amount is $6.39, which exceeds the $25 threshold, but the merchant category is unknown and the spend needs approval.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 742,
+     "prompt_tokens_details": {
+      "cached_tokens": 612
+     },
+     "completion_tokens": 83,
+     "total_tokens": 825
+    }
+   },
+   "latencyMs": 10576
+  }
+ ]
+}

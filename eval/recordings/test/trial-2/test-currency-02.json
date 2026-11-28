@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "c2cf76cbf7398cfa6cc6995973b5c986a314565f16485408a29cdc5b02e6b5ab",
+   "response": {
+    "id": "chatcmpl-354",
+    "object": "chat.completion",
+    "created": 1795831475,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_6q7285vf",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"THE ROSE \\u0026 CROWN\"}"
+         }
+        },
+        {
+         "id": "call_mzppkbf2",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":3225,\"currency\":\"GBP\",\"merchant\":\"THE ROSE \\u0026 CROWN\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 593,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 69,
+     "total_tokens": 662
+    }
+   },
+   "latencyMs": 9187
+  },
+  {
+   "requestSha256": "e08e97de4fb732d4c544c5122c798925c35efd650052c82cdda3ae7548a399e2",
+   "response": {
+    "id": "chatcmpl-849",
+    "object": "chat.completion",
+    "created": 1795831487,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"THE ROSE \u0026 CROWN\", \"date\": \"2026-09-11\", \"currency\": \"GBP\", \"total_cents\": 3225, \"explanation\": \"The spend is categorized as meals and needs approval due to GBP spend needing review because limits are in USD and receipt required at or above $25.00.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 748,
+     "prompt_tokens_details": {
+      "cached_tokens": 609
+     },
+     "completion_tokens": 83,
+     "total_tokens": 831
+    }
+   },
+   "latencyMs": 11536
+  }
+ ]
+}

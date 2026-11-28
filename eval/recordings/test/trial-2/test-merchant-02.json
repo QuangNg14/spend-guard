@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "fe20c0794b0fc8bafd315c9c70110d64e60702ebf3550fbe4b993e3b78c0837d",
+   "response": {
+    "id": "chatcmpl-471",
+    "object": "chat.completion",
+    "created": 1795831869,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_2ma9xh0e",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"LUCKY SLOTS CASINO\"}"
+         }
+        },
+        {
+         "id": "call_xv1sgfnf",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":15000,\"currency\":\"USD\",\"merchant\":\"LUCKY SLOTS CASINO\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 601,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 72,
+     "total_tokens": 673
+    }
+   },
+   "latencyMs": 8503
+  },
+  {
+   "requestSha256": "128cb9f3e9c2ba6bd6931ea37db54f74b4e64436a550658ed65fb5d1035e56b8",
+   "response": {
+    "id": "chatcmpl-161",
+    "object": "chat.completion",
+    "created": 1795831879,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"LUCKY SLOTS CASINO\", \"date\": \"2026-10-18\", \"currency\": \"USD\", \"total_cents\": 15000, \"explanation\": \"The transaction was declined due to the gambling merchant being blocked and the receipt amount not meeting the minimum threshold.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 757,
+     "prompt_tokens_details": {
+      "cached_tokens": 617
+     },
+     "completion_tokens": 73,
+     "total_tokens": 830
+    }
+   },
+   "latencyMs": 9797
+  }
+ ]
+}

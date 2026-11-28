@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "40916e002a93fdb3749a0a3e016ec22b6de41ca1a1df2bed336ae76a35cffd14",
+   "response": {
+    "id": "chatcmpl-286",
+    "object": "chat.completion",
+    "created": 1795831041,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_x3o1xl08",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"ZEPHYR OUTFITTERS\"}"
+         }
+        },
+        {
+         "id": "call_tpxnotd7",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"merchant\":\"ZEPHYR OUTFITTERS\",\"amount_cents\":63900,\"currency\":\"USD\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 591,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 74,
+     "total_tokens": 665
+    }
+   },
+   "latencyMs": 7797
+  },
+  {
+   "requestSha256": "ee606fab62de4ac8015a18a9063f8bbc86f88a6b18e9dbc34c82ecab1c5c5ec9",
+   "response": {
+    "id": "chatcmpl-535",
+    "object": "chat.completion",
+    "created": 1795831051,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\n\"merchant\": \"ZEPHYR OUTFITTERS\",\n\"date\": null,\n\"currency\": \"USD\",\n\"total_cents\": 63900,\n\"explanation\": \"The total amount of $6.39 is above the $25.00 threshold but the merchant category is unknown, so the expense needs approval and a receipt should be submitted.\"\n}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 737,
+     "prompt_tokens_details": {
+      "cached_tokens": 607
+     },
+     "completion_tokens": 82,
+     "total_tokens": 819
+    }
+   },
+   "latencyMs": 9263
+  }
+ ]
+}

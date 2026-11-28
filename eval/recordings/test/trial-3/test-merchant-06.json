@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "aa06671ae6cc53fae430a4a0dcbbf93b85bac34be43082025602b134f113cc6e",
+   "response": {
+    "id": "chatcmpl-190",
+    "object": "chat.completion",
+    "created": 1795832782,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_h2tl7ywh",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"LUCKY SLOTS CASINO\"}"
+         }
+        },
+        {
+         "id": "call_wmyshvn5",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":16000,\"currency\":\"USD\",\"merchant\":\"LUCKY SLOTS CASINO\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 600,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 72,
+     "total_tokens": 672
+    }
+   },
+   "latencyMs": 7856
+  },
+  {
+   "requestSha256": "6b5c6fc94e4dd5f7460f4d372d496f7e1fc578ea83ecf7d0b7b8b904cf1c11eb",
+   "response": {
+    "id": "chatcmpl-3",
+    "object": "chat.completion",
+    "created": 1795832791,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"LUCKY SLOTS CASINO\", \"date\": \"2026-10-18\", \"currency\": \"USD\", \"total_cents\": 16000, \"explanation\": \"The spend was declined due to the merchant being blocked and the category being not allowed.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 756,
+     "prompt_tokens_details": {
+      "cached_tokens": 616
+     },
+     "completion_tokens": 69,
+     "total_tokens": 825
+    }
+   },
+   "latencyMs": 8501
+  }
+ ]
+}

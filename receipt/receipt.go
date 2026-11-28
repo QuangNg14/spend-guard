@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/QuangNg14/spend-guard/policy"
 )
 
 type Fields struct {
@@ -14,6 +16,8 @@ type Fields struct {
 	Date       string `json:"date"` // YYYY-MM-DD, or empty when the receipt has none
 	Currency   string `json:"currency"`
 	TotalCents int64  `json:"totalCents"`
+	// Review, when set, says why a person must look at this receipt before it can be approved.
+	Review string `json:"review,omitempty"`
 }
 
 type Extraction struct {
@@ -51,6 +55,21 @@ func Category(merchant string) string {
 	return directory[strings.ToLower(strings.TrimSpace(merchant))]
 }
 
+// Spend is what the policy evaluates for these fields; the category comes from the merchant directory.
+func (f Fields) Spend() policy.Spend {
+	return policy.Spend{Merchant: f.Merchant, Category: Category(f.Merchant), AmountCents: f.TotalCents, Currency: f.Currency, Review: f.Review}
+}
+
+// Printed reports whether cents appears on the receipt as a printed amount, in either decimal style.
+func Printed(text string, cents int64) bool {
+	for _, a := range amount.FindAllString(text, -1) {
+		if ParseCents(a) == cents {
+			return true
+		}
+	}
+	return false
+}
+
 // Parser is the rules baseline: first line is the merchant, the last line starting with "total" is the amount.
 type Parser struct{}
 
@@ -58,7 +77,7 @@ var (
 	isoDate   = regexp.MustCompile(`\b(\d{4})-(\d{2})-(\d{2})\b`)
 	usDate    = regexp.MustCompile(`\b(\d{1,2})/(\d{1,2})/(\d{4})\b`)
 	longDate  = regexp.MustCompile(`\b(\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4})\b`)
-	amount    = regexp.MustCompile(`(\d{1,3}(?:[.,]\d{3})*[.,]\d{2})\b`)
+	amount    = regexp.MustCompile(`\d+(?:[.,]\d{3})*[.,]\d{2}\b`)
 	totalLine = regexp.MustCompile(`(?i)^\s*(total|amount due)\b`)
 )
 

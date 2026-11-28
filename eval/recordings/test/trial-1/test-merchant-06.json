@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "edf3e09e43b5d166f688fffded6c1f75febdd900b0fff1e89d37ed768d2ca58a",
+   "response": {
+    "id": "chatcmpl-133",
+    "object": "chat.completion",
+    "created": 1795831095,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_d25uueof",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"LUCKY SLOTS CASINO\"}"
+         }
+        },
+        {
+         "id": "call_6ps5ozct",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":16000,\"currency\":\"USD\",\"merchant\":\"LUCKY SLOTS CASINO\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 600,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 72,
+     "total_tokens": 672
+    }
+   },
+   "latencyMs": 8498
+  },
+  {
+   "requestSha256": "17191dfefd79eab1d13e646cc75022ccde3452c0c7fb09d45fcc1a2b076bf372",
+   "response": {
+    "id": "chatcmpl-353",
+    "object": "chat.completion",
+    "created": 1795831105,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\n\"merchant\": \"LUCKY SLOTS CASINO\",\n\"date\": null,\n\"currency\": \"USD\",\n\"total_cents\": 16000,\n\"explanation\": \"The spend of $1.60 was declined because the merchant 'LUCKY SLOTS CASINO' is blocked and the category 'gambling' is not allowed. Additionally, a receipt is required at or above $25.00.\"\n}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 756,
+     "prompt_tokens_details": {
+      "cached_tokens": 616
+     },
+     "completion_tokens": 94,
+     "total_tokens": 850
+    }
+   },
+   "latencyMs": 10477
+  }
+ ]
+}

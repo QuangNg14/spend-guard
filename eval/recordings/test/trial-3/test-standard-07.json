@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "caacbe2352721dda58cb221b1d24be4fd1b7bbd77d4c93e1d6d0d488a3ebb74e",
+   "response": {
+    "id": "chatcmpl-18",
+    "object": "chat.completion",
+    "created": 1795832065,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_sa7tixme",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"HARBOR DELI\"}"
+         }
+        },
+        {
+         "id": "call_el3cm4ba",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":6944,\"currency\":\"USD\",\"merchant\":\"HARBOR DELI\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 637,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 67,
+     "total_tokens": 704
+    }
+   },
+   "latencyMs": 8822
+  },
+  {
+   "requestSha256": "4743e9e3e32631eeffb2065452c1067bbbe029dab6e2a93bdff4890fdaeba559",
+   "response": {
+    "id": "chatcmpl-205",
+    "object": "chat.completion",
+    "created": 1795832075,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"HARBOR DELI\", \"date\": \"2026-09-14\", \"currency\": \"USD\", \"total_cents\": 6944, \"explanation\": \"The meal expense is categorized as 'meals' and is approved as it is within the limit and the receipt is required.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 775,
+     "prompt_tokens_details": {
+      "cached_tokens": 653
+     },
+     "completion_tokens": 74,
+     "total_tokens": 849
+    }
+   },
+   "latencyMs": 9867
+  }
+ ]
+}

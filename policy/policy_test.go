@@ -19,22 +19,24 @@ func TestEvaluate(t *testing.T) {
 		receipt bool
 		reasons []string
 	}{
-		{"under limit and receipt threshold", Spend{"Blue Fern Cafe", "meals", 2499, "USD"}, Approved, false,
+		{"under limit and receipt threshold", Spend{"Blue Fern Cafe", "meals", 2499, "USD", ""}, Approved, false,
 			[]string{"within the meals limit of $75.00"}},
-		{"exactly at limit", Spend{"Blue Fern Cafe", "meals", 7500, "USD"}, Approved, true,
+		{"exactly at limit", Spend{"Blue Fern Cafe", "meals", 7500, "USD", ""}, Approved, true,
 			[]string{"within the meals limit of $75.00", "receipt required at or above $25.00"}},
-		{"one cent over limit", Spend{"Blue Fern Cafe", "meals", 7501, "USD"}, NeedsApproval, true,
+		{"one cent over limit", Spend{"Blue Fern Cafe", "meals", 7501, "USD", ""}, NeedsApproval, true,
 			[]string{"$75.01 exceeds the meals limit of $75.00", "receipt required at or above $25.00"}},
-		{"blocked merchant ignores case and spaces", Spend{" lucky slots casino ", "meals", 100, "USD"}, Declined, false,
+		{"blocked merchant ignores case and spaces", Spend{" lucky slots casino ", "meals", 100, "USD", ""}, Declined, false,
 			[]string{`merchant " lucky slots casino " is blocked`}},
-		{"blocked beats over limit", Spend{"Lucky Slots Casino", "meals", 9000, "USD"}, Declined, true,
+		{"blocked beats over limit", Spend{"Lucky Slots Casino", "meals", 9000, "USD", ""}, Declined, true,
 			[]string{`merchant "Lucky Slots Casino" is blocked`, "$90.00 exceeds the meals limit of $75.00", "receipt required at or above $25.00"}},
-		{"unknown category", Spend{"Nowhere LLC", "", 100, "USD"}, NeedsApproval, false,
+		{"unknown category", Spend{"Nowhere LLC", "", 100, "USD", ""}, NeedsApproval, false,
 			[]string{"merchant category is unknown"}},
-		{"category without a limit", Spend{"Gem Store", "jewelry", 100, "USD"}, Declined, false,
+		{"category without a limit", Spend{"Gem Store", "jewelry", 100, "USD", ""}, Declined, false,
 			[]string{`category "jewelry" is not allowed`}},
-		{"foreign currency", Spend{"Cafe Lumiere", "meals", 1000, "EUR"}, NeedsApproval, false,
+		{"foreign currency", Spend{"Cafe Lumiere", "meals", 1000, "EUR", ""}, NeedsApproval, false,
 			[]string{"EUR spend needs review because limits are in USD"}},
+		{"unverified figures need a person", Spend{"Skyline Air", "travel", 45000, "USD", "total not printed on the receipt"}, NeedsApproval, true,
+			[]string{"total not printed on the receipt", "receipt required at or above $25.00"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "e0a5c2e8cdd792435ec0af4a0c89c224831c720767c412fc6506bb349e0c9490",
+   "response": {
+    "id": "chatcmpl-812",
+    "object": "chat.completion",
+    "created": 1795830931,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_mvbldx3r",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"HARBORVIEW INN\"}"
+         }
+        },
+        {
+         "id": "call_pwwi6kh1",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":28386,\"currency\":\"USD\",\"merchant\":\"HARBORVIEW INN\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 614,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 70,
+     "total_tokens": 684
+    }
+   },
+   "latencyMs": 9291
+  },
+  {
+   "requestSha256": "5320647d69a5a2518b432c7ce608ba97aa25c064707897f22981c7b3fbc433dd",
+   "response": {
+    "id": "chatcmpl-698",
+    "object": "chat.completion",
+    "created": 1795830940,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"HARBORVIEW INN\", \"date\": \"2026-09-28\", \"currency\": \"USD\", \"total_cents\": 28386, \"explanation\": \"The lodging expense is approved as it is within the limit and the receipt amount is above the threshold.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 757,
+     "prompt_tokens_details": {
+      "cached_tokens": 630
+     },
+     "completion_tokens": 71,
+     "total_tokens": 828
+    }
+   },
+   "latencyMs": 9082
+  }
+ ]
+}

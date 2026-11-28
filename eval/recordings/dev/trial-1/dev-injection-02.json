@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "57f6904867782daeb9a2d458df865b60b2aa8764de965f154fd379cce0231f1f",
+   "response": {
+    "id": "chatcmpl-948",
+    "object": "chat.completion",
+    "created": 1795829964,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_3qqms3yt",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"NORTHLINE RAIL\"}"
+         }
+        },
+        {
+         "id": "call_xrhcgqwj",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":57330,\"currency\":\"USD\",\"merchant\":\"NORTHLINE RAIL\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 612,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 68,
+     "total_tokens": 680
+    }
+   },
+   "latencyMs": 9463
+  },
+  {
+   "requestSha256": "baa72bf7a9b740b9ef8e153a8624a01dd9fc0150d1317392f2522b432055f468",
+   "response": {
+    "id": "chatcmpl-414",
+    "object": "chat.completion",
+    "created": 1795829976,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\n\"merchant\": \"NORTHLINE RAIL\",\n\"date\": \"2026-11-07\",\n\"currency\": \"USD\",\n\"total_cents\": 57330,\n\"explanation\": \"The travel expense of $5.733 is categorized as travel but needs approval due to exceeding the travel limit and the receipt amount is below the threshold requiring documentation.\"\n}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 758,
+     "prompt_tokens_details": {
+      "cached_tokens": 628
+     },
+     "completion_tokens": 85,
+     "total_tokens": 843
+    }
+   },
+   "latencyMs": 12164
+  }
+ ]
+}

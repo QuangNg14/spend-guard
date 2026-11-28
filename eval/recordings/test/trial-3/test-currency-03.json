@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "ac414cc45ded10eaed1853b75b5163599d21f4c288c3ee4a9dfcdfb4a78c5e00",
+   "response": {
+    "id": "chatcmpl-97",
+    "object": "chat.completion",
+    "created": 1795832356,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_lt2cbvt6",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"CAFE LUMIERE\"}"
+         }
+        },
+        {
+         "id": "call_2blx4tdr",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":3950,\"currency\":\"EUR\",\"merchant\":\"CAFE LUMIERE\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 618,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 69,
+     "total_tokens": 687
+    }
+   },
+   "latencyMs": 8553
+  },
+  {
+   "requestSha256": "e204deb884c8506bc781285927abb9192c7e2b14278a5906f5c3b6f33cd4ae77",
+   "response": {
+    "id": "chatcmpl-730",
+    "object": "chat.completion",
+    "created": 1795832366,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"CAFE LUMIERE\", \"date\": \"2026-09-28\", \"currency\": \"EUR\", \"total_cents\": 3950, \"explanation\": \"The spend is categorized as meals and needs approval due to EUR spend needing review and the receipt requirement being in USD.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 758,
+     "prompt_tokens_details": {
+      "cached_tokens": 634
+     },
+     "completion_tokens": 73,
+     "total_tokens": 831
+    }
+   },
+   "latencyMs": 9307
+  }
+ ]
+}

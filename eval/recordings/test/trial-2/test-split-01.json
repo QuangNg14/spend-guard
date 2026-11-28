@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "22192b682193cab6acf857b85b93aa39bd1fa13cd86dfb1ff9b526f26bad1a8d",
+   "response": {
+    "id": "chatcmpl-744",
+    "object": "chat.completion",
+    "created": 1795831571,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_moozrcpj",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"SAFFRON TABLE\"}"
+         }
+        },
+        {
+         "id": "call_kialftej",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":8164,\"currency\":\"USD\",\"merchant\":\"SAFFRON TABLE\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 653,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 65,
+     "total_tokens": 718
+    }
+   },
+   "latencyMs": 8723
+  },
+  {
+   "requestSha256": "3177962d189fda52c864b97627abba02ff27cda1b67d9a11ce3f88b61bfe3e03",
+   "response": {
+    "id": "chatcmpl-203",
+    "object": "chat.completion",
+    "created": 1795831580,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"SAFFRON TABLE\", \"date\": \"2026-09-28\", \"currency\": \"USD\", \"total_cents\": 8164, \"explanation\": \"The meal expense of $81.64 was categorized as 'meals' and needs approval as it exceeds the limit and requires a receipt.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 795,
+     "prompt_tokens_details": {
+      "cached_tokens": 669
+     },
+     "completion_tokens": 78,
+     "total_tokens": 873
+    }
+   },
+   "latencyMs": 8656
+  }
+ ]
+}

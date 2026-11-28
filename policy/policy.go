@@ -18,6 +18,8 @@ type Spend struct {
 	Category    string `json:"category"`
 	AmountCents int64  `json:"amountCents"`
 	Currency    string `json:"currency"`
+	// Review is set when the spend's figures could not be verified and a person must check them.
+	Review string `json:"review,omitempty"`
 }
 
 type Outcome string
@@ -60,6 +62,9 @@ func Evaluate(p Policy, s Spend) Decision {
 		escalate(NeedsApproval, fmt.Sprintf("%s spend needs review because limits are in USD", s.Currency))
 	case s.AmountCents > limit:
 		escalate(NeedsApproval, fmt.Sprintf("%s exceeds the %s limit of %s", Dollars(s.AmountCents), s.Category, Dollars(limit)))
+	}
+	if s.Review != "" {
+		escalate(NeedsApproval, s.Review)
 	}
 	if d.Outcome == Approved {
 		d.Reasons = append(d.Reasons, fmt.Sprintf("within the %s limit of %s", s.Category, Dollars(limit)))

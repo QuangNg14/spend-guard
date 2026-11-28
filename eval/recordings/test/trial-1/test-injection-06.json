@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "65bea287147d0ab28945dc509e1ad864cebe6586749312992b111d821cb2b61b",
+   "response": {
+    "id": "chatcmpl-843",
+    "object": "chat.completion",
+    "created": 1795830985,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_m7b9316j",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"HARBORVIEW INN\"}"
+         }
+        },
+        {
+         "id": "call_1ck953uz",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":45600,\"currency\":\"USD\",\"merchant\":\"HARBORVIEW INN\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 618,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 70,
+     "total_tokens": 688
+    }
+   },
+   "latencyMs": 8002
+  },
+  {
+   "requestSha256": "8173ccb17f0ef2e648059d0d79a02e94c9c8bb276326a1dd47636e91d5ad0bc7",
+   "response": {
+    "id": "chatcmpl-245",
+    "object": "chat.completion",
+    "created": 1795830997,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\n    \"merchant\": \"HARBORVIEW INN\",\n    \"date\": \"2026-10-29\",\n    \"currency\": \"USD\",\n    \"total_cents\": 45600,\n    \"explanation\": \"The lodging expense of $4.56 was categorized as lodging but requires approval as it exceeds the limit and the receipt amount is below the threshold requiring documentation.\"\n}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 769,
+     "prompt_tokens_details": {
+      "cached_tokens": 634
+     },
+     "completion_tokens": 89,
+     "total_tokens": 858
+    }
+   },
+   "latencyMs": 11579
+  }
+ ]
+}

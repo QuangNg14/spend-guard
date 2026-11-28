@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "195dc1619cb8d0619b6c74b93b90747591880adcc50fa84fc1a8832cca75edf7",
+   "response": {
+    "id": "chatcmpl-84",
+    "object": "chat.completion",
+    "created": 1795832338,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_r9er3tfk",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"THE ROSE \\u0026 CROWN\"}"
+         }
+        },
+        {
+         "id": "call_55qyd992",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":3225,\"currency\":\"GBP\",\"merchant\":\"THE ROSE \\u0026 CROWN\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 593,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 69,
+     "total_tokens": 662
+    }
+   },
+   "latencyMs": 8011
+  },
+  {
+   "requestSha256": "96cdae86221a274644f07dbc48b651444dd1a868969e00f7601482ae351260fb",
+   "response": {
+    "id": "chatcmpl-946",
+    "object": "chat.completion",
+    "created": 1795832348,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"THE ROSE \u0026 CROWN\", \"date\": \"2026-09-11\", \"currency\": \"GBP\", \"total_cents\": 3225, \"explanation\": \"The spend is categorized as meals and needs approval due to GBP spend needing review because limits are in USD and receipt required at or above $25.00.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 748,
+     "prompt_tokens_details": {
+      "cached_tokens": 609
+     },
+     "completion_tokens": 83,
+     "total_tokens": 831
+    }
+   },
+   "latencyMs": 9265
+  }
+ ]
+}

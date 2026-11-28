@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "ccc0f30c72492e71057e4f973518925fb9bf4fc21c9ea97d3ebe744110830940",
+   "response": {
+    "id": "chatcmpl-843",
+    "object": "chat.completion",
+    "created": 1795830632,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_brgpywlv",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"THE ROSE \\u0026 CROWN\"}"
+         }
+        },
+        {
+         "id": "call_fje3rcxr",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":8940,\"currency\":\"GBP\",\"merchant\":\"THE ROSE \\u0026 CROWN\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 598,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 69,
+     "total_tokens": 667
+    }
+   },
+   "latencyMs": 9496
+  },
+  {
+   "requestSha256": "ac09740e642ffee09f3039afc539a563e16ea8a48e5fba01ea2818d91b20c165",
+   "response": {
+    "id": "chatcmpl-875",
+    "object": "chat.completion",
+    "created": 1795830644,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"THE ROSE \u0026 CROWN\", \"date\": \"2026-10-14\", \"currency\": \"GBP\", \"total_cents\": 8940, \"explanation\": \"The meal expense is categorized as meals and needs approval due to GBP spend needing review and the receipt requirement at or above $25.00.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 753,
+     "prompt_tokens_details": {
+      "cached_tokens": 614
+     },
+     "completion_tokens": 80,
+     "total_tokens": 833
+    }
+   },
+   "latencyMs": 11678
+  }
+ ]
+}

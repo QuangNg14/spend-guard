@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "2dcbaa82608cff0761c6ab73474e894fc4fe533c8aac9afa05077ad0dc7a005d",
+   "response": {
+    "id": "chatcmpl-720",
+    "object": "chat.completion",
+    "created": 1795829752,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_9ejqzejs",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"PAPER \\u0026 PINE SUPPLY\"}"
+         }
+        },
+        {
+         "id": "call_lsridwqu",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":4599,\"currency\":\"USD\",\"merchant\":\"PAPER \\u0026 PINE SUPPLY\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 597,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 71,
+     "total_tokens": 668
+    }
+   },
+   "latencyMs": 8537
+  },
+  {
+   "requestSha256": "5979e5f57ce14692bb22cf72c203152b4d40efc71a479ea3b0c3e36f642f59f7",
+   "response": {
+    "id": "chatcmpl-170",
+    "object": "chat.completion",
+    "created": 1795829760,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"PAPER \u0026 PINE SUPPLY\", \"date\": \"2026-11-19\", \"currency\": \"USD\", \"total_cents\": 4599, \"explanation\": \"The expense is categorized as office and approved as it is within the limit and above the required threshold.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 755,
+     "prompt_tokens_details": {
+      "cached_tokens": 613
+     },
+     "completion_tokens": 71,
+     "total_tokens": 826
+    }
+   },
+   "latencyMs": 8103
+  }
+ ]
+}

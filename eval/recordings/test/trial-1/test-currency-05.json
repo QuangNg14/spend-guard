@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "d755865748a1c5166b823de7c72f05035be98946d45750647de0fea806f08a4e",
+   "response": {
+    "id": "chatcmpl-417",
+    "object": "chat.completion",
+    "created": 1795830653,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_eb3rvnyg",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"CAFE LUMIERE\"}"
+         }
+        },
+        {
+         "id": "call_czagdxnu",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"merchant\":\"CAFE LUMIERE\",\"amount_cents\":850,\"currency\":\"EUR\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 591,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 68,
+     "total_tokens": 659
+    }
+   },
+   "latencyMs": 9422
+  },
+  {
+   "requestSha256": "7569ffb5a819bc6c2933001f4883fea2d7cd31c7459883019ffa5dba52a63968",
+   "response": {
+    "id": "chatcmpl-738",
+    "object": "chat.completion",
+    "created": 1795830666,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"CAFE LUMIERE\", \"date\": \"2026-10-21\", \"currency\": \"EUR\", \"total_cents\": 850, \"explanation\": \"The meal expense is categorized as 'meals' and needs approval because the spend policy requires EUR spend to be reviewed even though the limits are set in USD.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 718,
+     "prompt_tokens_details": {
+      "cached_tokens": 607
+     },
+     "completion_tokens": 81,
+     "total_tokens": 799
+    }
+   },
+   "latencyMs": 13217
+  }
+ ]
+}

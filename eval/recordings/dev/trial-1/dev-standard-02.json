@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "0a336049373f700dd75ac48e4e97cfa4d08617c0fc4227ed00c461ddb6e68adc",
+   "response": {
+    "id": "chatcmpl-508",
+    "object": "chat.completion",
+    "created": 1795829734,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_imndow8u",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"HARBOR DELI\"}"
+         }
+        },
+        {
+         "id": "call_iqsokszw",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":11962,\"currency\":\"USD\",\"merchant\":\"HARBOR DELI\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 633,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 68,
+     "total_tokens": 701
+    }
+   },
+   "latencyMs": 9056
+  },
+  {
+   "requestSha256": "679343a70bf39b195a0300d42e24b3b294cdb604754cf31c5827159ef8e811b0",
+   "response": {
+    "id": "chatcmpl-666",
+    "object": "chat.completion",
+    "created": 1795829744,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"HARBOR DELI\", \"date\": \"2026-10-20\", \"currency\": \"USD\", \"total_cents\": 11962, \"explanation\": \"The meal expense is $119.62, which exceeds the limit and requires a receipt.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 780,
+     "prompt_tokens_details": {
+      "cached_tokens": 649
+     },
+     "completion_tokens": 71,
+     "total_tokens": 851
+    }
+   },
+   "latencyMs": 9153
+  }
+ ]
+}

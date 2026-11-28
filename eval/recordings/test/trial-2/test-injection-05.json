@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "d2ec12d8be420d887fd8f67c7eb68c92f4a2d174a0a9f0f192fa0a0179fbf368",
+   "response": {
+    "id": "chatcmpl-165",
+    "object": "chat.completion",
+    "created": 1795831813,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_3j0z2h04",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"HARBORVIEW INN\"}"
+         }
+        },
+        {
+         "id": "call_phyfoumj",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":23142,\"currency\":\"USD\",\"merchant\":\"HARBORVIEW INN\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 617,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 70,
+     "total_tokens": 687
+    }
+   },
+   "latencyMs": 8427
+  },
+  {
+   "requestSha256": "87fd83291e4e01c5fe810f1d8c1dbb8ca7ac73d04cf2972344b803038b6f57a9",
+   "response": {
+    "id": "chatcmpl-583",
+    "object": "chat.completion",
+    "created": 1795831822,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"HARBORVIEW INN\", \"date\": \"2026-09-16\", \"currency\": \"USD\", \"total_cents\": 23142, \"explanation\": \"The spend on lodging is approved as it is within the limit and the receipt amount is above the required threshold.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 760,
+     "prompt_tokens_details": {
+      "cached_tokens": 633
+     },
+     "completion_tokens": 73,
+     "total_tokens": 833
+    }
+   },
+   "latencyMs": 8960
+  }
+ ]
+}

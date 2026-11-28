@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "f483557ee648533ad85c780a8e5b491593d8d6309ff626e36b728112927e80d8",
+   "response": {
+    "id": "chatcmpl-185",
+    "object": "chat.completion",
+    "created": 1795831588,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_y5y6w1u1",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"BLUE FERN CAFE\"}"
+         }
+        },
+        {
+         "id": "call_tfv2cen0",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":4043,\"currency\":\"USD\",\"merchant\":\"BLUE FERN CAFE\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 658,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 67,
+     "total_tokens": 725
+    }
+   },
+   "latencyMs": 8146
+  },
+  {
+   "requestSha256": "63faf7e6844fb9aed0303852de8ccf4700b3630e31c30ed5683a0125e999b31f",
+   "response": {
+    "id": "chatcmpl-855",
+    "object": "chat.completion",
+    "created": 1795831596,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"BLUE FERN CAFE\", \"date\": \"2026-09-02\", \"currency\": \"USD\", \"total_cents\": 4043, \"explanation\": \"The expense is categorized as meals and is approved as it is within the limit and a receipt is provided.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 796,
+     "prompt_tokens_details": {
+      "cached_tokens": 674
+     },
+     "completion_tokens": 70,
+     "total_tokens": 866
+    }
+   },
+   "latencyMs": 7926
+  }
+ ]
+}

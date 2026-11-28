@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "7f23a3def95caefcea880e63246bba5c53abdaf85ef80dc1a79cb05bfb6a4146",
+   "response": {
+    "id": "chatcmpl-836",
+    "object": "chat.completion",
+    "created": 1795830408,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_w7waddlg",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"PAPER \\u0026 PINE SUPPLY\"}"
+         }
+        },
+        {
+         "id": "call_9l7lmzi0",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"amount_cents\":13107,\"currency\":\"USD\",\"merchant\":\"PAPER \\u0026 PINE SUPPLY\"}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 613,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 72,
+     "total_tokens": 685
+    }
+   },
+   "latencyMs": 8730
+  },
+  {
+   "requestSha256": "7238f19fe0e4a7a9dc2f02d372041b23c8a5e06810200646a8419f6004769cc4",
+   "response": {
+    "id": "chatcmpl-61",
+    "object": "chat.completion",
+    "created": 1795830420,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"PAPER \u0026 PINE SUPPLY\", \"date\": \"2026-09-25\", \"currency\": \"USD\", \"total_cents\": 13107, \"explanation\": \"The purchase is in the 'office' category and was approved as it is within the office limit and the receipt amount is above $25.00.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 772,
+     "prompt_tokens_details": {
+      "cached_tokens": 629
+     },
+     "completion_tokens": 84,
+     "total_tokens": 856
+    }
+   },
+   "latencyMs": 11740
+  }
+ ]
+}

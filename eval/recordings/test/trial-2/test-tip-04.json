@@ -1,0 +1,84 @@
+{
+ "model": "qwen2.5:7b-instruct",
+ "modelDigest": "2bada8a7450677000f678be90653b85d364de7db25eb5ea54136ada5f3933730",
+ "turns": [
+  {
+   "requestSha256": "e56579e93bd1555463fd29f4ade0e77d98a6ea19c2a1f253874b881468e7df5c",
+   "response": {
+    "id": "chatcmpl-422",
+    "object": "chat.completion",
+    "created": 1795831404,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "call_io4pmo5q",
+         "index": 0,
+         "type": "function",
+         "function": {
+          "name": "lookup_merchant_category",
+          "arguments": "{\"merchant\":\"COPPER KETTLE DINER\"}"
+         }
+        },
+        {
+         "id": "call_7vdk3myo",
+         "index": 1,
+         "type": "function",
+         "function": {
+          "name": "check_policy",
+          "arguments": "{\"currency\":\"USD\",\"merchant\":\"COPPER KETTLE DINER\",\"amount_cents\":4983}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 635,
+     "prompt_tokens_details": {
+      "cached_tokens": 502
+     },
+     "completion_tokens": 75,
+     "total_tokens": 710
+    }
+   },
+   "latencyMs": 8382
+  },
+  {
+   "requestSha256": "915c8955e001d0d5d5eb511cee4d3901051121f3cf7eea202742fdc97f2723f9",
+   "response": {
+    "id": "chatcmpl-174",
+    "object": "chat.completion",
+    "created": 1795831413,
+    "model": "qwen2.5:7b-instruct",
+    "system_fingerprint": "fp_ollama",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "{\"merchant\": \"COPPER KETTLE DINER\", \"date\": \"2026-09-16\", \"currency\": \"USD\", \"total_cents\": 4983, \"explanation\": \"The meal expense is categorized as 'meals' and is approved as it is within the limit and a receipt is provided.\"}"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 785,
+     "prompt_tokens_details": {
+      "cached_tokens": 651
+     },
+     "completion_tokens": 78,
+     "total_tokens": 863
+    }
+   },
+   "latencyMs": 9169
+  }
+ ]
+}
