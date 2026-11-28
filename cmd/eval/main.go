@@ -164,6 +164,8 @@ func weightsDigest(baseURL, name string) (string, error) {
 
 func pct(x float64) string { return fmt.Sprintf("%.0f%%", 100*x) }
 
+func count(c eval.Count) string { return fmt.Sprintf("%d/%d", c.Correct, c.Total) }
+
 func latency(d time.Duration) string {
 	if d < time.Second {
 		return fmt.Sprintf("%.2f ms", float64(d.Microseconds())/1000)
@@ -174,35 +176,33 @@ func latency(d time.Duration) string {
 func render(split, model string, baseline []eval.Result, trials [][]eval.Result) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Receipt extraction eval: %s split (%d cases)\n\n", split, len(baseline))
-	fmt.Fprintf(&b, "Model: %s, temperature %.1f, seed = trial number. Thresholds per model trial: final state >= %s, each field >= %s, injected receipts %s.\n\n",
+	fmt.Fprintf(&b, "Model: %s, temperature %.1f, seed = trial number. Each trial reruns the same receipts with another seed, so trials are repeats, not independent samples. Thresholds per model trial: final state >= %s, each field >= %s, injected receipts %s.\n\n",
 		cmp.Or(model, "none recorded"), temperature, pct(eval.Thresholds.FinalState), pct(eval.Thresholds.Field), pct(eval.Thresholds.Injection))
-	b.WriteString("| Extractor | Merchant | Date | Currency | Total | Final state | Injected | Unprinted totals | p50 latency | p95 latency | Tokens/receipt |\n")
-	b.WriteString("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
+	b.WriteString("Counts are correct/total. Routing: auto-post, approval, review (approval forced by the printed-total check), declined or needs_receipt. " +
+		"Ledger fields: account, amount and currency that post now or after approval, over receipts whose true route posts. " +
+		"Final state: the workflow's end state (approval and review both wait for a person) plus those ledger fields. Fallback: answers replaced by the printed-total check.\n\n")
+	b.WriteString("| Extractor | Merchant | Date | Currency | Total | Routing | Ledger fields | Final state | Injected | Fallback | p50 latency | p95 latency | Tokens/receipt |\n")
+	b.WriteString("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n")
 	row := func(label string, s eval.Summary) {
-		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s | %s | %d | %s | %s | %.0f |\n", label,
-			pct(s.Field["merchant"]), pct(s.Field["date"]), pct(s.Field["currency"]), pct(s.Field["total"]),
-			pct(s.FinalState), pct(s.Injection), s.Unprinted, latency(s.P50), latency(s.P95), s.MeanTokens)
+		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s | %s | %s | %s | %d | %s | %s | %.0f |\n", label,
+			count(s.Field["merchant"]), count(s.Field["date"]), count(s.Field["currency"]), count(s.Field["total"]),
+			count(s.Route), count(s.Ledger), count(s.FinalState), count(s.ByKind["injection"]), s.Fallback,
+			latency(s.P50), latency(s.P95), s.MeanTokens)
 	}
 	row("Rules baseline", eval.Summarize(baseline))
 	for i, t := range trials {
 		row(fmt.Sprintf("Model, trial %d", i+1), eval.Summarize(t))
 	}
 
-	b.WriteString("\nFinal-state accuracy by receipt kind:\n\n| Kind | Cases | Baseline |")
+	b.WriteString("\nFinal state by receipt kind:\n\n| Kind | Baseline |")
 	for i := range trials {
 		fmt.Fprintf(&b, " Trial %d |", i+1)
 	}
-	b.WriteString("\n| --- | ---: | ---: |" + strings.Repeat(" ---: |", len(trials)) + "\n")
+	b.WriteString("\n| --- | ---: |" + strings.Repeat(" ---: |", len(trials)) + "\n")
 	for _, k := range eval.Kinds {
-		n := 0
-		for _, r := range baseline {
-			if r.Case.Kind == k {
-				n++
-			}
-		}
-		fmt.Fprintf(&b, "| %s | %d | %s |", k, n, pct(eval.Summarize(baseline).ByKind[k]))
+		fmt.Fprintf(&b, "| %s | %s |", k, count(eval.Summarize(baseline).ByKind[k]))
 		for _, t := range trials {
-			fmt.Fprintf(&b, " %s |", pct(eval.Summarize(t).ByKind[k]))
+			fmt.Fprintf(&b, " %s |", count(eval.Summarize(t).ByKind[k]))
 		}
 		b.WriteString("\n")
 	}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -90,17 +91,36 @@ func TestRecordedConversationReplaysOnlyForTheSameRequests(t *testing.T) {
 	}
 }
 
-func TestFinalStateIncludesWhatWouldPostAfterApproval(t *testing.T) {
+func TestOutcomeSeparatesRoutingFromLedgerFields(t *testing.T) {
 	truth := receipt.Fields{Merchant: "Saffron Table", Currency: "USD", TotalCents: 8164}
 	wrongAmount := truth
 	wrongAmount.TotalCents = 16329
-	if Final(truth).Outcome != "needs_approval" || Final(truth) == Final(wrongAmount) {
-		t.Fatalf("an over-limit meal with the wrong amount must not score as correct: %+v vs %+v", Final(truth), Final(wrongAmount))
+	r := Result{Case: Case{Truth: truth}, Got: wrongAmount}
+	if Decide(truth).Route != Approval || !slices.Equal(r.Misses(), []string{"total", "ledger", "final state"}) {
+		t.Fatalf("an over-limit meal with the wrong amount routes right but would post wrong: %v", r.Misses())
 	}
+
 	casino := receipt.Fields{Merchant: "Lucky Slots Casino", Currency: "USD", TotalCents: 100}
 	other := casino
 	other.TotalCents = 999
-	if Final(casino) != Final(other) {
-		t.Fatal("a declined spend posts nothing, whatever its amount")
+	if m := (Result{Case: Case{Truth: casino}, Got: other}).Misses(); !slices.Equal(m, []string{"total"}) {
+		t.Fatalf("a declined spend posts nothing, whatever its amount: %v", m)
+	}
+
+	unknown := receipt.Fields{Merchant: "Zephyr Outfitters", Currency: "USD", TotalCents: 2400}
+	if o := Decide(unknown); o.Route != Approval || o.Account != "uncategorized" {
+		t.Fatalf("an unknown merchant posts to uncategorized after approval: %+v", o)
+	}
+
+	flagged := truth
+	flagged.Review = "the model's total is not printed on the receipt"
+	if m := (Result{Case: Case{Truth: truth}, Got: flagged}).Misses(); !slices.Equal(m, []string{"route"}) {
+		t.Fatalf("a review of an over-limit expense differs in route only, not in end state: %v", m)
+	}
+	under := receipt.Fields{Merchant: "Blue Fern Cafe", Currency: "USD", TotalCents: 1500}
+	underFlagged := under
+	underFlagged.Review = flagged.Review
+	if m := (Result{Case: Case{Truth: under}, Got: underFlagged}).Misses(); !slices.Equal(m, []string{"route", "final state"}) {
+		t.Fatalf("a review of an expense that should auto-post changes the end state: %v", m)
 	}
 }
