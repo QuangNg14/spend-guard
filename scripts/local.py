@@ -112,6 +112,18 @@ def run(mode: str) -> None:
             wait_for_port(env.get("LISTEN_ADDR", "127.0.0.1:8080"), procs[-1])
             if mode == "e2e":
                 sh(["npx", "playwright", "test"], env, ROOT / "web")
+            elif mode == "bench":
+                loadtest = [str(root / "bin" / ("loadtest" + suffix)), "-url", env["BASE_URL"]]
+                print("synchronous_commit = on (default)", flush=True)
+                for clients in ("1", "16"):
+                    sh(loadtest + ["-c", clients], env)
+                procs[-1].terminate()
+                procs[-1].wait()
+                no_sync = {**env, "DATABASE_URL": env["DATABASE_URL"] + "&options=-c%20synchronous_commit%3Doff"}
+                procs.append(subprocess.Popen([server], cwd=ROOT, env=no_sync))
+                wait_for_port(env["LISTEN_ADDR"], procs[-1])
+                print("synchronous_commit = off (comparison only)", flush=True)
+                sh(loadtest + ["-c", "16"], env)
             else:
                 token_file = root / "agent-token.txt"
                 with token_file.open("w", encoding="ascii") as f:
@@ -137,7 +149,7 @@ def run(mode: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("up", "test", "e2e"))
+    parser.add_argument("mode", choices=("up", "test", "e2e", "bench"))
     try:
         run(parser.parse_args().mode)
     except (subprocess.CalledProcessError, OSError) as exc:

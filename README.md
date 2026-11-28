@@ -26,6 +26,7 @@ cd web; npm ci; npx playwright install chromium; npm run build; cd ..
 python scripts\local.py up      # UI and API on http://127.0.0.1:8080, plus the expense worker
 python scripts\local.py test    # Go unit tests, PostgreSQL and Temporal integration tests
 python scripts\local.py e2e     # real-browser checks (Playwright, headless Chromium)
+python scripts\local.py bench   # decision-endpoint latency at 1 and 16 concurrent clients
 ```
 
 In `up`, an expense waits 48 hours for its manager and 24 more after escalation. Set `$env:APPROVAL_TIMEOUT = '1m'` (and `ESCALATION_TIMEOUT`) to watch escalation happen; the Temporal UI address is printed at startup.
@@ -202,6 +203,20 @@ These tests kill worker processes only. They do not simulate loss of the Tempora
 3. A receipt where the rules parser misses a tip on the customer copy posts $13.56. An operator corrects the amount to $16.27 with a reason, and the expense shows three ledger rows: +$13.56, −$13.56 marked "reverses #…", and +$16.27, plus the `expense.corrected` audit line and the corrected amount.
 
 The three browser specs run serially against one server and database, and each is written to pass in any order.
+
+## Decision latency
+
+`python scripts\local.py bench` starts a fresh database and the server on loopback. `cmd/loadtest` then sends 200 warm-up and 2,000 measured `POST /api/transactions` requests with unique IDs over keep-alive connections. The mix of five merchants and amounts yields 1,014 approvals (each of which also inserts a ledger row), 579 that need approval and 407 declines.
+
+| Commit setting | Concurrent clients | p50 | p95 | p99 | Throughput |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `synchronous_commit = on` (used) | 1 | 4.6 ms | 12.1 ms | 15.4 ms | 178 req/s |
+| `synchronous_commit = on` (used) | 16 | 11.6 ms | 38.9 ms | 136.5 ms | 960 req/s |
+| `synchronous_commit = off` (comparison only) | 16 | 8.9 ms | 29.9 ms | 92.9 ms | 1,162 req/s |
+
+The trade-off: each decision reads the current policy and writes the decision and its ledger entry in one transaction, which waits for the WAL flush before answering. Asynchronous commit would cut p50 by 2.7 ms and p95 by 9 ms at 16 clients, but a crash could then lose an approval the caller had already been told about, so it stays on. The policy is also read on every request rather than cached, so a decision never uses a replaced version; that read is a single-row primary-key lookup in the same transaction.
+
+Conditions: one run per setting on the development laptop (Windows, native PostgreSQL 16 with fsync on, client and server on the same machine, other workloads running). The numbers describe that machine only.
 
 ## Limits
 
