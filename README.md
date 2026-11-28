@@ -1,12 +1,13 @@
 # Spend Guard
 
-A spend-control service in three parts:
+A spend-control service in four parts:
 
 1. An admin edits a spend policy in a browser, and the next card transaction is decided under the new rules.
 2. An expense waits durably for a manager, escalates to finance when nobody answers, and posts to the ledger exactly once.
 3. A local language model reads the receipt, calls a merchant-directory tool and a policy-check tool, and returns the fields plus a short explanation. An evaluation gate scores it against a rules baseline on held-out synthetic receipts.
+4. An operator corrects a mis-extracted field; the ledger records a reversal and a corrected entry, never an edit.
 
-Every decision records the policy version it used, and every policy change, approval and escalation leaves an audit row. The ledger, policy versions, decisions and audit log are append-only in PostgreSQL.
+Every decision records the policy version it used, and every policy change, approval, escalation and correction leaves an audit row. The ledger, policy versions, decisions and audit log are append-only in PostgreSQL.
 
 Built with Go (`net/http`, pgx, the Temporal Go SDK), PostgreSQL 16, a Temporal dev server, Ollama serving `qwen2.5:7b-instruct`, and React + TypeScript (Vite). Everything runs locally on synthetic data; the model runs locally after a one-time download. It is not a production deployment.
 
@@ -121,6 +122,17 @@ Final-state accuracy by kind, baseline against the model (the same in all three 
 
 *Conditions:* `qwen2.5:7b-instruct` with Q4_K_M weights, served by Ollama 0.40.18 on Windows using the Intel Arc integrated GPU (Vulkan), on a Core Ultra 7 165H laptop with 32 GB of RAM that was under heavy memory pressure from other workloads. Requests ran one at a time at temperature 0.2, with the seed equal to the trial number, and every receipt took two model calls. Latency is the sum of a receipt's model calls.
 
+## Operator corrections
+
+A posted expense with a mis-extracted field is corrected from the expense view. The operator edits the fields, gives a reason and submits `POST /api/expenses/{id}/corrections` with a correction ID, which is its idempotency key. One transaction locks the expense, then:
+
+1. reverses the active ledger entry with a negative entry that points at it (`reverses` is `UNIQUE`, so an entry can be reversed only once);
+2. re-evaluates the corrected fields under the policy version of the original decision;
+3. posts a corrected entry if that evaluation approves, and otherwise leaves the expense `reversed`;
+4. updates the expense and writes an `expense.corrected` audit row with the actor, the reason, the fields before and after, and the entry IDs.
+
+No ledger row is ever updated, so an expense's ledger rows always sum to what it currently costs.
+
 ## What the tests prove
 
 **Policy unit tests** (`go test ./policy`): limit boundaries (exactly at the limit approves, one cent over needs approval), blocked merchants beating every other rule, unknown and disallowed categories, foreign currency, a spend flagged for review, the receipt threshold boundary, and policy validation.
@@ -136,6 +148,7 @@ Final-state accuracy by kind, baseline against the model (the same in all three 
 3. *A retried transaction keeps its first decision.* Ten concurrent submissions of one transaction ID yield one `201 Created`, nine replays and one ledger row. After the admin tightens the policy, a replay still returns the original version 1 approval, and the same ID with a different amount is rejected with `409`.
 4. *History is append-only.* `UPDATE`, `DELETE` and `TRUNCATE` on the ledger, policy versions, decisions and audit log are rejected by triggers.
 5. Malformed input (zero amount, missing ID, lowercase currency code, unknown JSON field, uppercase category name, missing `X-Actor`) returns `400`.
+6. *A correction reverses and reposts.* An expense posted at $56.42 because the tip was missed is corrected to $70.52: the ledger reads +$56.42, −$56.42 reversing the first entry, +$70.52. Replaying the same correction ID changes nothing. A second correction to $80.00, over the $75 meals limit of the original policy version, only reverses the $70.52 entry: the expense turns `reversed`, its ledger rows sum to $0.00, and the reason reads "$80.00 exceeds the meals limit of $75.00". Correcting a reversed expense returns `409`. The two audit rows name the operator and hold the fields before and after. A correction that changes nothing, lacks a reason or a positive amount, or has a malformed date or currency returns `400`; an unknown expense returns `404`.
 
 **Workflow integration tests** (`local.py test`: real Temporal dev server, real PostgreSQL, the worker as a separate OS process, the API in process):
 
@@ -148,10 +161,14 @@ These tests kill worker processes only. They do not simulate loss of the Tempora
 
 1. A $40 meal is approved with "Receipt required" under policy v1. The admin then edits the limit, the blocked list and the receipt threshold on the policy page and saves version 2. On the transactions page the blocked merchant is declined, the new $30 limit sends a $40 meal to approval without a receipt flag, and the audit page shows one `policy.update` row by the acting admin and one card ledger entry.
 2. A $478.80 hotel receipt (lodging limit $300) shows "Waiting for manager" with the over-limit reason and nothing posted. A manager approves it with a note, and the page shows "Posted", one $478.80 lodging ledger entry and the `expense.approved` audit line.
+3. A receipt where the rules parser misses a tip on the customer copy posts $13.56. An operator corrects the amount to $16.27 with a reason, and the expense shows three ledger rows: +$13.56, −$13.56 marked "reverses #…", and +$16.27, plus the `expense.corrected` audit line and the corrected amount.
+
+The three browser specs run serially against one server and database, and each is written to pass in any order.
+
 ## Limits
 
 - Local only, synthetic merchants, receipts and amounts; no card network.
-- No authentication: the acting admin or approver is a self-asserted `X-Actor` header, shown as "Acting as" in the UI.
+- No authentication: the acting admin, approver or operator is a self-asserted `X-Actor` header, shown as "Acting as" in the UI.
 - Limits are per transaction, not per period.
 - One Temporal dev server with in-memory persistence; one worker process at a time in the tests.
 - The receipts come from one template generator as text, not OCR of real images. With 48 test cases one case is about 2 percentage points, and no confidence intervals are reported. One model and one prompt were evaluated, and the prompt was adjusted on a dev split drawn from the same generator. The injection cases cover four phrasings.

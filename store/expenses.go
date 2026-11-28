@@ -32,23 +32,23 @@ type ExpenseDetail struct {
 	Audit       []AuditEntry  `json:"audit"`
 }
 
-// CreateExpense stores a submitted receipt. Resubmitting the same id and content is a no-op.
-func CreateExpense(ctx context.Context, db *pgxpool.Pool, id, employee, text string) error {
+// CreateExpense stores a submitted receipt and reports whether it is new. Resubmitting the same id and content is a no-op.
+func CreateExpense(ctx context.Context, db *pgxpool.Pool, id, employee, text string) (bool, error) {
 	tag, err := db.Exec(ctx, `
 		INSERT INTO expenses (id, employee, receipt_text) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`,
 		id, employee, text)
 	if err != nil || tag.RowsAffected() == 1 {
-		return err
+		return err == nil, err
 	}
 	var priorEmployee, priorText string
 	if err := db.QueryRow(ctx, `SELECT employee, receipt_text FROM expenses WHERE id = $1`, id).
 		Scan(&priorEmployee, &priorText); err != nil {
-		return err
+		return false, err
 	}
 	if priorEmployee != employee || priorText != text {
-		return ErrConflict
+		return false, ErrConflict
 	}
-	return nil
+	return false, nil
 }
 
 func ReceiptText(ctx context.Context, db *pgxpool.Pool, id string) (string, error) {

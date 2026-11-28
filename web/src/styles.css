@@ -280,3 +280,20 @@ dd {
   font-size: 14px;
   padding-left: 20px;
 }
+
+fieldset.correction {
+  margin-top: 16px;
+}
+
+fieldset.correction .grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+label.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--muted);
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { call, dollars, outcomeLabel, type AuditEntry, type Decision, type LedgerEntry } from "./api";
+import { call, dollars, outcomeLabel, toCents, type AuditEntry, type Decision, type LedgerEntry } from "./api";
 
 interface Fields {
   merchant: string;
@@ -41,6 +41,7 @@ const statusLabel: Record<string, string> = {
   rejected: "Rejected",
   declined: "Declined",
   posted: "Posted",
+  reversed: "Reversed",
 };
 
 export function ExpensesPage({ actor }: { actor: string }) {
@@ -120,6 +121,70 @@ export function ExpensesPage({ actor }: { actor: string }) {
   );
 }
 
+function CorrectionForm({ id, actor, fields, onDone }: { id: string; actor: string; fields: Fields; onDone: () => void }) {
+  const [merchant, setMerchant] = useState(fields.merchant);
+  const [date, setDate] = useState(fields.date);
+  const [currency, setCurrency] = useState(fields.currency);
+  const [amount, setAmount] = useState((fields.totalCents / 100).toFixed(2));
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+
+  const submit = async () => {
+    const totalCents = toCents(amount);
+    if (totalCents === null || totalCents === 0) return setError("Amount must be a positive dollar amount");
+    setError("");
+    try {
+      await call(
+        "POST",
+        `/api/expenses/${id}/corrections`,
+        { id: crypto.randomUUID(), fields: { merchant, date, currency, totalCents }, reason },
+        actor,
+      );
+      onDone();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  return (
+    <fieldset className="correction">
+      <legend>Correct extracted fields</legend>
+      <div className="grid">
+        <label>
+          Merchant
+          <input value={merchant} onChange={(e) => setMerchant(e.target.value)} />
+        </label>
+        <label>
+          Date
+          <input placeholder="YYYY-MM-DD" value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        <label>
+          Currency
+          <input value={currency} maxLength={3} onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
+        </label>
+        <label>
+          Corrected amount
+          <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </label>
+      </div>
+      <label className="stack">
+        Reason
+        <input value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <div className="actions">
+        <button type="button" onClick={submit}>
+          Reverse and repost
+        </button>
+      </div>
+      <p className="muted">
+        The posted entry is never edited: a reversal cancels it and a corrected entry is posted if the corrected expense is
+        still within policy.
+      </p>
+      {error && <p className="error">{error}</p>}
+    </fieldset>
+  );
+}
+
 function ExpenseView({ id, actor, status }: { id: string; actor: string; status?: string }) {
   const [e, setE] = useState<ExpenseDetail | null>(null);
   const [note, setNote] = useState("");
@@ -187,6 +252,9 @@ function ExpenseView({ id, actor, status }: { id: string; actor: string; status?
             </div>
           )}
           {error && <p className="error">{error}</p>}
+          {e.status === "posted" && e.fields && (
+            <CorrectionForm key={e.ledger.length} id={id} actor={actor} fields={e.fields} onDone={load} />
+          )}
         </div>
       </div>
       <h4>Ledger entries</h4>

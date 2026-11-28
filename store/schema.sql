@@ -56,7 +56,7 @@ CREATE TABLE expenses (
     employee       text NOT NULL,
     receipt_text   text NOT NULL,
     status         text NOT NULL DEFAULT 'submitted'
-        CHECK (status IN ('submitted', 'needs_approval', 'escalated', 'approved', 'rejected', 'declined', 'posted')),
+        CHECK (status IN ('submitted', 'needs_approval', 'escalated', 'approved', 'rejected', 'declined', 'posted', 'reversed')),
     merchant       text,
     receipt_date   text,
     currency       text,

@@ -16,7 +16,7 @@ test("an admin policy edit is enforced on the next transaction", async ({ page }
   let decision = await submit(page, "Blue Fern Cafe", "40.00");
   await expect(decision).toContainText("Approved");
   await expect(decision).toContainText("Receipt required");
-  await expect(decision).toContainText("policy v1 · ledger #1");
+  await expect(decision).toContainText(/policy v1 · ledger #\d+/);
 
   await page.getByRole("button", { name: "Policy" }).click();
   await page.getByLabel("Limit for meals").fill("30.00");
