@@ -42,6 +42,7 @@ const statusLabel: Record<string, string> = {
   declined: "Declined",
   posted: "Posted",
   reversed: "Reversed",
+  needs_receipt: "Receipt unreadable, needs a person",
 };
 
 export function ExpensesPage({ actor }: { actor: string }) {
@@ -225,14 +226,17 @@ function ExpenseView({ id, actor, status }: { id: string; actor: string; status?
               <dd>
                 {dollars(e.fields.totalCents)} {e.fields.currency}
               </dd>
-              <dt>Extractor note</dt>
-              <dd>{e.explanation}</dd>
+              <dt>Original extraction note</dt>
+              <dd>
+                {e.explanation}
+                <div className="muted">Written by the extractor at submission; not used for the decision.</div>
+              </dd>
             </dl>
           )}
           {e.decision && (
             <div className={`decision ${e.decision.outcome}`}>
               <strong>{outcomeLabel[e.decision.outcome]}</strong>
-              <span className="muted"> · policy v{e.decision.policyVersion}</span>
+              <span className="muted"> · why, from policy v{e.decision.policyVersion}:</span>
               <ul>
                 {e.decision.reasons.map((r) => (
                   <li key={r}>{r}</li>

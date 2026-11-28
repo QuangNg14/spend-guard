@@ -1,4 +1,4 @@
-export type Outcome = "approved" | "needs_approval" | "declined";
+export type Outcome = "approved" | "needs_approval" | "declined" | "needs_receipt";
 
 export interface Policy {
   version: number;
@@ -69,4 +69,5 @@ export const outcomeLabel: Record<Outcome, string> = {
   approved: "Approved",
   needs_approval: "Needs approval",
   declined: "Declined",
+  needs_receipt: "Needs a readable receipt",
 };

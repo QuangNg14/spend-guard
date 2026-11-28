@@ -2,14 +2,19 @@ package expense
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/mock"
+	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
 
 	"github.com/QuangNg14/spend-guard/policy"
 	"github.com/QuangNg14/spend-guard/receipt"
+	"github.com/QuangNg14/spend-guard/store"
 )
 
 var fields = receipt.Fields{Merchant: "Skyline Air", Date: "2026-10-14", Currency: "USD", TotalCents: 64000}
@@ -106,5 +111,45 @@ func TestSilenceAfterEscalationRejects(t *testing.T) {
 	if r.escalatedAt != 48*time.Hour || r.elapsed != 72*time.Hour || r.result.Status != "rejected" || r.posts != 0 ||
 		len(r.recorded) != 1 || r.recorded[0] != want {
 		t.Fatalf("%+v", r)
+	}
+}
+
+func TestUnreadableReceiptNeverPosts(t *testing.T) {
+	r := execute(t, policy.NeedsReceipt, nil)
+	if r.result.Status != "needs_receipt" || r.posts != 0 || len(r.recorded) != 0 {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestExtractionGivesUpAfterThreeAttempts(t *testing.T) {
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	env.RegisterActivity(&Activities{})
+	var a *Activities
+	attempts := 0
+	env.OnActivity(a.Extract, mock.Anything, "exp-1").Return(func(context.Context, string) (receipt.Fields, error) {
+		attempts++
+		return receipt.Fields{}, errors.New("model answer has no JSON object")
+	})
+	env.OnActivity(a.Evaluate, mock.Anything, "exp-1", receipt.Fields{}).
+		Return(policy.Decision{Outcome: policy.NeedsReceipt, Reasons: []string{"no positive total was found"}}, nil)
+	env.ExecuteWorkflow(Workflow, Input{ExpenseID: "exp-1", ApprovalTimeout: time.Hour, EscalationTimeout: time.Hour})
+	var res Result
+	if err := env.GetWorkflowResult(&res); err != nil || res.Status != "needs_receipt" || attempts != 3 {
+		t.Fatalf("result %+v, err %v, extraction attempts %d; want needs_receipt after 3", res, err, attempts)
+	}
+}
+
+func TestPermanentStoreErrorsAreNotRetried(t *testing.T) {
+	var app *temporal.ApplicationError
+	if err := permanent(fmt.Errorf("%w: expense e is submitted, not approved", store.ErrInvalid)); !errors.As(err, &app) || !app.NonRetryable() {
+		t.Fatalf("refused state change: %v", err)
+	}
+	if err := permanent(&pgconn.PgError{Code: "23514"}); !errors.As(err, &app) || !app.NonRetryable() {
+		t.Fatalf("check violation: %v", err)
+	}
+	transient := errors.New("connection reset by peer")
+	if err := permanent(transient); err != transient {
+		t.Fatalf("a transient error must stay retryable: %v", err)
 	}
 }

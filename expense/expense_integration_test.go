@@ -24,6 +24,7 @@ import (
 	"github.com/QuangNg14/spend-guard/api"
 	"github.com/QuangNg14/spend-guard/expense"
 	"github.com/QuangNg14/spend-guard/internal/pgtest"
+	"github.com/QuangNg14/spend-guard/store"
 )
 
 const travelReceipt = `SKYLINE AIR
@@ -162,6 +163,49 @@ func submit(id, employee, text string) map[string]string {
 	return map[string]string{"id": id, "employee": employee, "receiptText": text}
 }
 
+func (h *harness) hasEvent(id string, want enums.EventType) bool {
+	h.t.Helper()
+	it := h.tc.GetWorkflowHistory(context.Background(), id, "", false, enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+	for it.HasNext() {
+		ev, err := it.Next()
+		if err != nil {
+			h.t.Fatal(err)
+		}
+		if ev.EventType == want {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *harness) waitForEvent(id string, want enums.EventType) {
+	h.t.Helper()
+	deadline := time.Now().Add(45 * time.Second)
+	for !h.hasEvent(id, want) {
+		if time.Now().After(deadline) {
+			h.t.Fatalf("no %s in the history of %s after 45s", want, id)
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+// A receipt with no readable total ends in needs_receipt: nothing is posted, and posting it anyway is refused as a
+// permanent error rather than retried.
+func TestUnreadableReceiptEndsWithoutPosting(t *testing.T) {
+	h := newHarness(t, time.Hour)
+	const id = "exp-blurry-1"
+	h.startWorker()
+	if code := h.post("/api/expenses", submit(id, "dana@example.test", "HARBOR DELI\nthank you, come again"), "dana@example.test"); code != 202 {
+		t.Fatalf("submit: status %d", code)
+	}
+	if res := h.result(id); res.Status != "needs_receipt" || h.status(id) != "needs_receipt" || len(h.ledger(id)) != 0 {
+		t.Fatalf("result %+v, status %q, ledger %+v", res, h.status(id), h.ledger(id))
+	}
+	if _, err := store.PostExpense(context.Background(), h.db, id); !store.IsPermanent(err) {
+		t.Fatalf("posting an unreadable expense: %v, want a permanent error", err)
+	}
+}
+
 // The approval wait and the escalation timer live in Temporal, not in the worker: the worker is killed while the
 // expense waits, the 4-second approval timeout expires while no worker exists, and a new worker escalates and
 // then posts once finance approves.
@@ -174,10 +218,17 @@ func TestApprovalSurvivesWorkerLossAndEscalates(t *testing.T) {
 		t.Fatalf("submit: status %d", code)
 	}
 	h.waitForStatus(id, "needs_approval")
+	h.waitForEvent(id, enums.EVENT_TYPE_TIMER_STARTED)
 
 	first.cmd.Process.Kill()
 	<-first.done
-	time.Sleep(6 * time.Second)
+	deadline := time.Now().Add(15 * time.Second)
+	for !h.hasEvent(id, enums.EVENT_TYPE_TIMER_FIRED) {
+		if time.Now().After(deadline) {
+			t.Fatal("the approval timer did not fire while no worker ran")
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
 	if s := h.status(id); s != "needs_approval" {
 		t.Fatalf("status %q while no worker runs; nothing should have executed", s)
 	}

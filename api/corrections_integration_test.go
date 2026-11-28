@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/QuangNg14/spend-guard/policy"
 	"github.com/QuangNg14/spend-guard/receipt"
 	"github.com/QuangNg14/spend-guard/store"
 )
@@ -56,7 +57,16 @@ func TestCorrectionReversesAndRepostsWithoutEditingTheLedger(t *testing.T) {
 	if code := c.call("POST", "/api/expenses/exp-1/corrections", first, &e); code != 200 || len(e.Ledger) != 3 {
 		t.Fatalf("replaying corr-1: status %d, %d ledger rows", code, len(e.Ledger))
 	}
+	reused := map[string]any{"id": "corr-1", "fields": fixed, "reason": "a different reason"}
+	if code := c.call("POST", "/api/expenses/exp-1/corrections", reused, nil); code != 409 {
+		t.Fatalf("corr-1 reused with a different reason: status %d, want 409", code)
+	}
 
+	// Raising the live meals limit to $100 must not matter: corrections use the policy version of the original decision.
+	if code := c.call("PUT", "/api/policy", policyEdit{BaseVersion: 1, Policy: policy.Policy{
+		CategoryLimits: map[string]int64{"meals": 10000}, ReceiptRequiredCents: 2500}}, nil); code != 200 {
+		t.Fatalf("policy edit: status %d", code)
+	}
 	overLimit := fixed
 	overLimit.TotalCents = 8000
 	second := map[string]any{"id": "corr-2", "fields": overLimit, "reason": "second card slip"}

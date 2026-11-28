@@ -60,7 +60,8 @@ const (
 
 type statusWriter struct {
 	http.ResponseWriter
-	status int
+	status  int
+	failure string
 }
 
 func (w *statusWriter) WriteHeader(code int) {
@@ -75,7 +76,11 @@ func (s *Server) v1(method string, h func(w http.ResponseWriter, r *http.Request
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		clientID := "-"
 		defer func() {
-			log.Printf("v1 method=%s client=%s status=%d latency=%s", method, clientID, sw.status, time.Since(start).Round(time.Microsecond))
+			line := fmt.Sprintf("v1 method=%s client=%s status=%d latency=%s", method, clientID, sw.status, time.Since(start).Round(time.Microsecond))
+			if sw.failure != "" {
+				line += " error=" + sw.failure
+			}
+			log.Print(line)
 		}()
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok || token == "" {
@@ -175,7 +180,9 @@ func v1Reply(w http.ResponseWriter, status int, v any, err error) {
 	case errors.Is(err, store.ErrConflict):
 		v1Fail(w, http.StatusConflict, "conflict", "this id was already used with different content")
 	default:
-		log.Printf("v1 request failed: %v", err)
+		if sw, ok := w.(*statusWriter); ok {
+			sw.failure = errorCategory(err)
+		}
 		v1Fail(w, http.StatusInternalServerError, "internal", "internal error")
 	}
 }

@@ -56,7 +56,7 @@ CREATE TABLE expenses (
     employee       text NOT NULL,
     receipt_text   text NOT NULL,
     status         text NOT NULL DEFAULT 'submitted'
-        CHECK (status IN ('submitted', 'needs_approval', 'escalated', 'approved', 'rejected', 'declined', 'posted', 'reversed')),
+        CHECK (status IN ('submitted', 'needs_approval', 'escalated', 'approved', 'rejected', 'declined', 'needs_receipt', 'posted', 'reversed')),
     merchant       text,
     receipt_date   text,
     currency       text,
@@ -78,6 +78,17 @@ CREATE TABLE api_clients (
     created_at   timestamptz NOT NULL DEFAULT now()
 );
 
+-- What each operator correction asked for; the key lets a retry be recognised and a reused id with new content refused.
+CREATE TABLE corrections (
+    expense_id    text NOT NULL REFERENCES expenses (id),
+    correction_id text NOT NULL,
+    actor         text NOT NULL,
+    reason        text NOT NULL,
+    fields        jsonb NOT NULL,
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (expense_id, correction_id)
+);
+
 CREATE TRIGGER policy_versions_append_only BEFORE UPDATE OR DELETE ON policy_versions
     FOR EACH ROW EXECUTE FUNCTION reject_change();
 CREATE TRIGGER card_transactions_append_only BEFORE UPDATE OR DELETE ON card_transactions
@@ -85,6 +96,8 @@ CREATE TRIGGER card_transactions_append_only BEFORE UPDATE OR DELETE ON card_tra
 CREATE TRIGGER ledger_entries_append_only BEFORE UPDATE OR DELETE ON ledger_entries
     FOR EACH ROW EXECUTE FUNCTION reject_change();
 CREATE TRIGGER audit_log_append_only BEFORE UPDATE OR DELETE ON audit_log
+    FOR EACH ROW EXECUTE FUNCTION reject_change();
+CREATE TRIGGER corrections_append_only BEFORE UPDATE OR DELETE ON corrections
     FOR EACH ROW EXECUTE FUNCTION reject_change();
 CREATE TRIGGER policy_versions_no_truncate BEFORE TRUNCATE ON policy_versions
     FOR EACH STATEMENT EXECUTE FUNCTION reject_change();

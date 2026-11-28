@@ -248,3 +248,11 @@ func isUniqueViolation(err error) bool {
 	var pg *pgconn.PgError
 	return errors.As(err, &pg) && pg.Code == "23505"
 }
+
+// IsPermanent reports errors that retrying cannot fix: a missing row, a refused state change, bad data or a
+// violated constraint.
+func IsPermanent(err error) bool {
+	var pg *pgconn.PgError
+	return errors.Is(err, ErrInvalid) || errors.Is(err, pgx.ErrNoRows) ||
+		(errors.As(err, &pg) && (strings.HasPrefix(pg.Code, "22") || strings.HasPrefix(pg.Code, "23")))
+}

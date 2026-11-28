@@ -37,6 +37,10 @@ func TestEvaluate(t *testing.T) {
 			[]string{"EUR spend needs review because limits are in USD"}},
 		{"unverified figures need a person", Spend{"Skyline Air", "travel", 45000, "USD", "total not printed on the receipt"}, NeedsApproval, true,
 			[]string{"total not printed on the receipt", "receipt required at or above $25.00"}},
+		{"nothing readable", Spend{"", "", 0, "", ""}, NeedsReceipt, false,
+			[]string{"no merchant was found", "no currency was found", "no positive total was found"}},
+		{"no total", Spend{"Blue Fern Cafe", "meals", 0, "USD", ""}, NeedsReceipt, false,
+			[]string{"no positive total was found"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

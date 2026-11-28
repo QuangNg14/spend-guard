@@ -2,6 +2,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -10,8 +11,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.temporal.io/sdk/client"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/QuangNg14/spend-guard/policy"
 	"github.com/QuangNg14/spend-guard/store"
@@ -137,9 +141,24 @@ func reply(w http.ResponseWriter, status int, v any, err error) {
 	case errors.Is(err, store.ErrStale), errors.Is(err, store.ErrConflict):
 		fail(w, http.StatusConflict, err.Error())
 	default:
-		log.Printf("request failed: %v", err)
+		log.Printf("request failed: %s", errorCategory(err))
 		fail(w, http.StatusInternalServerError, "internal error")
 	}
+}
+
+// errorCategory names the kind of failure without its message, which can carry request data.
+func errorCategory(err error) string {
+	var pg *pgconn.PgError
+	switch {
+	case errors.As(err, &pg):
+		return "database " + pg.Code
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return "canceled"
+	}
+	if s, ok := status.FromError(err); ok && s.Code() != codes.Unknown {
+		return "temporal " + s.Code().String()
+	}
+	return "other"
 }
 
 func fail(w http.ResponseWriter, status int, msg string) {

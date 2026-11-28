@@ -42,19 +42,21 @@ func Workflow(ctx workflow.Context, in Input) (Result, error) {
 	var a *Activities
 	retry := &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: 30 * time.Second}
 	quick := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 10 * time.Second, RetryPolicy: retry})
-	slow := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 15 * time.Minute, RetryPolicy: retry})
+	extract := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 15 * time.Minute,
+		RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: 30 * time.Second, MaximumAttempts: 3}})
 
+	// A receipt that cannot be read after three attempts is evaluated with no fields, which routes it to needs_receipt.
 	var fields receipt.Fields
-	if err := workflow.ExecuteActivity(slow, a.Extract, in.ExpenseID).Get(ctx, &fields); err != nil {
-		return Result{}, err
+	if err := workflow.ExecuteActivity(extract, a.Extract, in.ExpenseID).Get(ctx, &fields); err != nil {
+		fields = receipt.Fields{}
 	}
 	var d policy.Decision
 	if err := workflow.ExecuteActivity(quick, a.Evaluate, in.ExpenseID, fields).Get(ctx, &d); err != nil {
 		return Result{}, err
 	}
 	switch d.Outcome {
-	case policy.Declined:
-		return Result{Status: "declined"}, nil
+	case policy.Declined, policy.NeedsReceipt:
+		return Result{Status: string(d.Outcome)}, nil
 	case policy.NeedsApproval:
 		ap, err := awaitApproval(ctx, quick, in)
 		if err != nil {
@@ -102,25 +104,26 @@ type Activities struct {
 func (a *Activities) Extract(ctx context.Context, expenseID string) (receipt.Fields, error) {
 	text, err := store.ReceiptText(ctx, a.DB, expenseID)
 	if err != nil {
-		return receipt.Fields{}, err
+		return receipt.Fields{}, permanent(err)
 	}
 	x, err := a.Extractor.Extract(ctx, text)
 	if err != nil {
 		return receipt.Fields{}, err
 	}
-	return x.Fields, store.SaveExtraction(ctx, a.DB, expenseID, x)
+	return x.Fields, permanent(store.SaveExtraction(ctx, a.DB, expenseID, x))
 }
 
 func (a *Activities) Evaluate(ctx context.Context, expenseID string, f receipt.Fields) (policy.Decision, error) {
-	return store.DecideExpense(ctx, a.DB, expenseID, f.Spend())
+	d, err := store.DecideExpense(ctx, a.DB, expenseID, f.Spend())
+	return d, permanent(err)
 }
 
 func (a *Activities) Escalate(ctx context.Context, expenseID string) error {
-	return store.EscalateExpense(ctx, a.DB, expenseID)
+	return permanent(store.EscalateExpense(ctx, a.DB, expenseID))
 }
 
 func (a *Activities) RecordApproval(ctx context.Context, expenseID string, ap Approval) error {
-	return store.RecordApproval(ctx, a.DB, expenseID, ap.Approved, ap.Approver, ap.Note)
+	return permanent(store.RecordApproval(ctx, a.DB, expenseID, ap.Approved, ap.Approver, ap.Note))
 }
 
 func (a *Activities) Post(ctx context.Context, expenseID string) (int64, error) {
@@ -128,5 +131,13 @@ func (a *Activities) Post(ctx context.Context, expenseID string) (int64, error) 
 	if err == nil && a.CrashAfterLedgerInsert {
 		os.Exit(3)
 	}
-	return entry, err
+	return entry, permanent(err)
+}
+
+// permanent stops Temporal from retrying an error that a retry cannot fix, such as a violated constraint.
+func permanent(err error) error {
+	if store.IsPermanent(err) {
+		return temporal.NewNonRetryableApplicationError(err.Error(), "permanent", err)
+	}
+	return err
 }

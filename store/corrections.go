@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -14,7 +15,8 @@ import (
 
 // CorrectExpense fixes mis-extracted fields on a posted expense without editing the ledger: it reverses the
 // active entry and, if the corrected expense is still within the policy version it was decided under, posts a
-// corrected entry. Otherwise the expense ends reversed. Reusing a correction id returns without changes.
+// corrected entry. Otherwise the expense ends reversed. Retrying a correction id with the same fields and reason
+// changes nothing; reusing it with different content is a conflict.
 func CorrectExpense(ctx context.Context, db *pgxpool.Pool, expenseID, correctionID, actor, reason string, f receipt.Fields) error {
 	tx, err := db.Begin(ctx)
 	if err != nil {
@@ -27,7 +29,8 @@ func CorrectExpense(ctx context.Context, db *pgxpool.Pool, expenseID, correction
 	var date *string
 	var version int64
 	err = tx.QueryRow(ctx, `
-		SELECT status, merchant, receipt_date, currency, amount_cents, policy_version
+		SELECT status, COALESCE(merchant, ''), receipt_date, COALESCE(currency, ''), COALESCE(amount_cents, 0),
+		       COALESCE(policy_version, 0)
 		FROM expenses WHERE id = $1 FOR UPDATE`, expenseID).
 		Scan(&status, &before.Merchant, &date, &before.Currency, &before.TotalCents, &version)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -40,11 +43,27 @@ func CorrectExpense(ctx context.Context, db *pgxpool.Pool, expenseID, correction
 		before.Date = *date
 	}
 
-	key := fmt.Sprintf("expense:%s:correction:%s", expenseID, correctionID)
-	var applied bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ledger_entries WHERE idempotency_key = $1)`, key+":reversal").
-		Scan(&applied); err != nil || applied {
+	requested, err := json.Marshal(f)
+	if err != nil {
 		return err
+	}
+	tag, err := tx.Exec(ctx, `
+		INSERT INTO corrections (expense_id, correction_id, actor, reason, fields) VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (expense_id, correction_id) DO NOTHING`, expenseID, correctionID, actor, reason, requested)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		var priorReason string
+		var prior receipt.Fields
+		if err := tx.QueryRow(ctx, `SELECT reason, fields FROM corrections WHERE expense_id = $1 AND correction_id = $2`,
+			expenseID, correctionID).Scan(&priorReason, &prior); err != nil {
+			return err
+		}
+		if priorReason != reason || prior != f {
+			return fmt.Errorf("%w: correction %s was already applied with different content", ErrConflict, correctionID)
+		}
+		return nil
 	}
 	if status != "posted" {
 		return fmt.Errorf("%w: only posted expenses can be corrected; this one is %s", ErrConflict, status)
@@ -53,6 +72,8 @@ func CorrectExpense(ctx context.Context, db *pgxpool.Pool, expenseID, correction
 		return fmt.Errorf("%w: the correction changes nothing", ErrInvalid)
 	}
 
+	// Quoting keeps the key unambiguous whatever characters the two ids contain.
+	key := fmt.Sprintf("correction:%q:%q", expenseID, correctionID)
 	source := "expense:" + expenseID
 	var active LedgerEntry
 	if err := tx.QueryRow(ctx, `

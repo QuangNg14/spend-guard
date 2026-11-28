@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -26,6 +27,7 @@ import (
 type v1Env struct {
 	url             string
 	full, checkOnly string
+	temporal        client.Client
 }
 
 func newV1(t *testing.T) v1Env {
@@ -48,7 +50,7 @@ func newV1(t *testing.T) v1Env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return v1Env{srv.URL, full, checkOnly}
+	return v1Env{srv.URL, full, checkOnly, tc}
 }
 
 // post sends a raw JSON body and returns the status and the decoded JSON object.
@@ -159,7 +161,13 @@ func TestV1LogsOnlyMethodClientStatusAndLatency(t *testing.T) {
 	e.post(t, "/v1/expenses", "Bearer "+e.full, `{"id":"log-1","employee":"dana@example.test","receiptText":"`+receipt+`"}`)
 	e.post(t, "/v1/expenses", "Bearer "+e.checkOnly, `{"id":"log-2","employee":"dana@example.test","receiptText":"`+receipt+`"}`)
 	e.post(t, "/v1/policy-checks", "Bearer sg_wrong-token", `{}`)
+	// Closing the Temporal client makes the next submission fail inside the service.
+	e.temporal.Close()
+	status, _ := e.post(t, "/v1/expenses", "Bearer "+e.full, `{"id":"log-3","employee":"dana@example.test","receiptText":"`+receipt+`"}`)
 	out := buf.String()
+	if status != 500 || !regexp.MustCompile(`v1 method=submit_expense client=agent-full status=500 latency=\S+ error=(temporal \w+|canceled|other)\n`).MatchString(out) {
+		t.Errorf("failure line missing or not categorised (status %d):\n%s", status, out)
+	}
 	for _, want := range []string{
 		"v1 method=submit_expense client=agent-full status=202 latency=",
 		"v1 method=submit_expense client=agent-check status=403 latency=",

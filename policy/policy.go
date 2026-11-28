@@ -28,6 +28,8 @@ const (
 	Approved      Outcome = "approved"
 	NeedsApproval Outcome = "needs_approval"
 	Declined      Outcome = "declined"
+	// NeedsReceipt means the spend lacks a merchant, a currency or a positive amount, so nothing can be decided or posted.
+	NeedsReceipt Outcome = "needs_receipt"
 )
 
 type Decision struct {
@@ -40,6 +42,19 @@ type Decision struct {
 // Evaluate applies every rule and returns the most severe outcome with a reason for each rule that fired.
 func Evaluate(p Policy, s Spend) Decision {
 	d := Decision{Outcome: Approved, PolicyVersion: p.Version}
+	if strings.TrimSpace(s.Merchant) == "" {
+		d.Reasons = append(d.Reasons, "no merchant was found")
+	}
+	if s.Currency == "" {
+		d.Reasons = append(d.Reasons, "no currency was found")
+	}
+	if s.AmountCents <= 0 {
+		d.Reasons = append(d.Reasons, "no positive total was found")
+	}
+	if len(d.Reasons) > 0 {
+		d.Outcome = NeedsReceipt
+		return d
+	}
 	escalate := func(o Outcome, reason string) {
 		if o == Declined || d.Outcome == Approved {
 			d.Outcome = o

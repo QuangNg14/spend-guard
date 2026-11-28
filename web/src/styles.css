@@ -189,7 +189,8 @@ button:disabled {
   color: #8a5a00;
 }
 
-.decision.declined > strong {
+.decision.declined > strong,
+.decision.needs_receipt > strong {
   background: #f9e3e0;
   color: #a3261b;
 }

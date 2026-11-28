@@ -147,7 +147,7 @@ func PostExpense(ctx context.Context, db *pgxpool.Pool, id string) (int64, error
 		return 0, err
 	}
 	if status != "approved" && status != "posted" {
-		return 0, fmt.Errorf("expense %s is %s, not approved", id, status)
+		return 0, fmt.Errorf("%w: expense %s is %s, not approved", ErrInvalid, id, status)
 	}
 	key := "expense:" + id
 	if _, err := tx.Exec(ctx, `
