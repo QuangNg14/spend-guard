@@ -94,8 +94,8 @@ def run(mode: str) -> None:
                        env=env, check=True)
         env["DATABASE_URL"] = f"postgres://spend_guard:{password}@127.0.0.1:{port}/postgres?sslmode=disable"
         sh(["go", "build", "-trimpath", "-o", str(root / "bin") + os.sep, "./cmd/..."], env)
-        server, worker = (str(root / "bin" / (name + suffix)) for name in ("server", "worker"))
-        env["WORKER_BIN"] = worker
+        server, worker, adapter = (str(root / "bin" / (name + suffix)) for name in ("server", "worker", "spend-guard-mcp"))
+        env["WORKER_BIN"], env["MCP_BIN"] = worker, adapter
         temporal = start_temporal(env)
         procs: list[subprocess.Popen] = []
         try:
@@ -104,6 +104,7 @@ def run(mode: str) -> None:
                 return
             if mode == "e2e":
                 sh(["npm", "run", "build"], env, ROOT / "web")
+            if mode != "up":
                 env["LISTEN_ADDR"] = f"127.0.0.1:{free_port()}"
                 env["BASE_URL"] = "http://" + env["LISTEN_ADDR"]
             procs.append(subprocess.Popen([worker], cwd=ROOT, env=env))
@@ -112,7 +113,13 @@ def run(mode: str) -> None:
             if mode == "e2e":
                 sh(["npx", "playwright", "test"], env, ROOT / "web")
             else:
-                print(f"Temporal UI: http://{env['TEMPORAL_UI']}  (Ctrl-C stops everything)", flush=True)
+                token_file = root / "agent-token.txt"
+                with token_file.open("w", encoding="ascii") as f:
+                    subprocess.run([str(root / "bin" / ("apiclient" + suffix)), "-id", "local-agent",
+                                    "-scopes", "check_policy,submit_expense"], cwd=ROOT, env=env, stdout=f, check=True)
+                print(f"Temporal UI: http://{env['TEMPORAL_UI']}", flush=True)
+                print(f"MCP token for client local-agent: {token_file} (deleted on exit)", flush=True)
+                print("Ctrl-C stops everything", flush=True)
                 procs[-1].wait()
         finally:
             for p in procs:

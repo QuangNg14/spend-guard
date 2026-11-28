@@ -70,6 +70,14 @@ CREATE TABLE expenses (
     updated_at     timestamptz NOT NULL DEFAULT now()
 );
 
+-- Agents calling the v1 API. Only a SHA-256 of each bearer token is kept.
+CREATE TABLE api_clients (
+    id           text PRIMARY KEY,
+    token_sha256 bytea NOT NULL UNIQUE,
+    scopes       text[] NOT NULL CHECK (scopes <@ ARRAY['check_policy', 'submit_expense']),
+    created_at   timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TRIGGER policy_versions_append_only BEFORE UPDATE OR DELETE ON policy_versions
     FOR EACH ROW EXECUTE FUNCTION reject_change();
 CREATE TRIGGER card_transactions_append_only BEFORE UPDATE OR DELETE ON card_transactions

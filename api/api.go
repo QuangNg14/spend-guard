@@ -38,6 +38,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/expenses/{id}/corrections", s.correctExpense)
 	mux.HandleFunc("GET /api/ledger", s.listLedger)
 	mux.HandleFunc("GET /api/audit", s.listAudit)
+	mux.HandleFunc("POST /v1/policy-checks", s.v1(ScopeCheckPolicy, s.v1CheckPolicy))
+	mux.HandleFunc("POST /v1/expenses", s.v1(ScopeSubmitExpense, s.v1SubmitExpense))
 	mux.Handle("GET /", http.FileServer(http.Dir("web/dist")))
 	return mux
 }

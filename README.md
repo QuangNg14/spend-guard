@@ -1,15 +1,16 @@
 # Spend Guard
 
-A spend-control service in four parts:
+A spend-control service in five parts:
 
 1. An admin edits a spend policy in a browser, and the next card transaction is decided under the new rules.
 2. An expense waits durably for a manager, escalates to finance when nobody answers, and posts to the ledger exactly once.
 3. A local language model reads the receipt, calls a merchant-directory tool and a policy-check tool, and returns the fields plus a short explanation. An evaluation gate scores it against a rules baseline on held-out synthetic receipts.
 4. An operator corrects a mis-extracted field; the ledger records a reversal and a corrected entry, never an edit.
+5. Agents check policy and submit expenses through a scoped `/v1` API, also exposed as an MCP server; a person still approves.
 
 Every decision records the policy version it used, and every policy change, approval, escalation and correction leaves an audit row. The ledger, policy versions, decisions and audit log are append-only in PostgreSQL.
 
-Built with Go (`net/http`, pgx, the Temporal Go SDK), PostgreSQL 16, a Temporal dev server, Ollama serving `qwen2.5:7b-instruct`, and React + TypeScript (Vite). Everything runs locally on synthetic data; the model runs locally after a one-time download. It is not a production deployment.
+Built with Go (`net/http`, pgx, the Temporal Go SDK, the MCP Go SDK), PostgreSQL 16, a Temporal dev server, Ollama serving `qwen2.5:7b-instruct`, and React + TypeScript (Vite). Everything runs locally on synthetic data; the model runs locally after a one-time download. It is not a production deployment.
 
 ## Run locally
 
@@ -133,6 +134,35 @@ A posted expense with a mis-extracted field is corrected from the expense view. 
 
 No ledger row is ever updated, so an expense's ledger rows always sum to what it currently costs.
 
+## Agent-facing API (v1) and MCP server
+
+Agents get a small versioned contract under `/v1`, separate from the UI's `/api`. Every call needs `Authorization: Bearer <token>`. Each client has its own token and a list of the methods it may call. Agents can check and submit; only a person approves.
+
+| Method (scope) | Request | Success |
+| --- | --- | --- |
+| `check_policy`: `POST /v1/policy-checks` | `{merchant, category?, amountCents, currency}`; the category defaults to the merchant directory's | `200 {category, outcome, receiptRequired, reasons, policyVersion}` |
+| `submit_expense`: `POST /v1/expenses` | `{id, employee, receiptText}` | `202 {id, status, outcome?, reasons?}` when new; `200` with the current state when the same id and content was already submitted |
+
+Errors have the shape `{"error": {"code", "message"}}`:
+
+- `401 unauthenticated`: the token is missing, malformed or unknown.
+- `403 forbidden`: the client lacks the method's scope (checked before the body is read).
+- `400 invalid_request`: the body is malformed or a field is invalid.
+- `409 conflict`: the same id was already used with different content.
+- `500 internal`: an unexpected server error.
+
+**Tokens.** `go run ./cmd/apiclient -id expense-bot -scopes check_policy,submit_expense` (with `DATABASE_URL` set) prints a new token once. Only its SHA-256 is stored, in `api_clients`. `local.py up` mints one for client `local-agent` and writes it to a file in its temp folder.
+
+**MCP.** `cmd/spend-guard-mcp` is a stdio MCP server built on the official MCP Go SDK (v1.8.0). It exposes `check_policy` and `submit_expense`, with input schemas taken from the v1 request types, and forwards each call with its client's token. A v1 error becomes a tool error such as `forbidden: client policy-bot may not call submit_expense`. The server holds no authority of its own; the API enforces scopes. An MCP host runs it with:
+
+```json
+{ "mcpServers": { "spend-guard": {
+    "command": "C:\\path\\to\\spend-guard-mcp.exe",
+    "env": { "SPEND_GUARD_URL": "http://127.0.0.1:8080", "SPEND_GUARD_TOKEN": "<token from apiclient>" } } } }
+```
+
+**Logs.** The API logs one line per call, for example `v1 method=check_policy client=local-agent status=200 latency=13.536ms`, and the MCP server logs `tool=submit_expense status=202 latency=…`. Neither logs request bodies, receipts or tokens.
+
 ## What the tests prove
 
 **Policy unit tests** (`go test ./policy`): limit boundaries (exactly at the limit approves, one cent over needs approval), blocked merchants beating every other rule, unknown and disallowed categories, foreign currency, a spend flagged for review, the receipt threshold boundary, and policy validation.
@@ -150,10 +180,18 @@ No ledger row is ever updated, so an expense's ledger rows always sum to what it
 5. Malformed input (zero amount, missing ID, lowercase currency code, unknown JSON field, uppercase category name, missing `X-Actor`) returns `400`.
 6. *A correction reverses and reposts.* An expense posted at $56.42 because the tip was missed is corrected to $70.52: the ledger reads +$56.42, −$56.42 reversing the first entry, +$70.52. Replaying the same correction ID changes nothing. A second correction to $80.00, over the $75 meals limit of the original policy version, only reverses the $70.52 entry: the expense turns `reversed`, its ledger rows sum to $0.00, and the reason reads "$80.00 exceeds the meals limit of $75.00". Correcting a reversed expense returns `409`. The two audit rows name the operator and hold the fields before and after. A correction that changes nothing, lacks a reason or a positive amount, or has a malformed date or currency returns `400`; an unknown expense returns `404`.
 
+**v1 contract tests** (`local.py test`: real HTTP server, PostgreSQL and Temporal, a fresh database per test, and two clients, one with both scopes and one with `check_policy` only):
+
+1. `check_policy` returns exactly `{category, outcome, receiptRequired, reasons, policyVersion}`. A $40 Blue Fern Cafe meal gives meals, approved, receipt required, both reasons and version 1; an explicit category overrides the directory's.
+2. `submit_expense` returns `202 {id, status: "submitted"}` and nothing else for a new expense, `200` for the same id and content, and `409 conflict` for the same id with a different receipt.
+3. Ten rejected calls: missing, unknown and non-Bearer tokens get `401 unauthenticated`. The check-only client calling `submit_expense` gets `403 forbidden`, even with a malformed body. An unknown field, a non-JSON body, a zero amount, a lowercase currency and a missing receipt get `400 invalid_request`. Every error body is exactly `{error: {code, message}}`, and every response is `application/json`.
+4. The log lines carry method, client, status and latency, and never the receipt text, the employee or a token.
+
 **Workflow integration tests** (`local.py test`: real Temporal dev server, real PostgreSQL, the worker as a separate OS process, the API in process):
 
 1. *Approval survives worker loss and escalates.* A $600 flight (travel limit $500) waits for approval with a 4-second approval timeout. The worker process is killed while the expense waits. Six seconds pass with no worker running, so the timeout expires inside Temporal and nothing executes. A new worker process starts, runs the escalation, and the expense turns `escalated`. Finance approves through the API, and the expense posts one $600.00 travel entry whose ID matches the workflow result. The audit trail reads `system expense.escalated; finance@example.test expense.approved`. Afterwards, resubmitting the same expense returns `202` and adds nothing, resubmitting the same ID with different content returns `409`, and approving a posted expense returns `409`.
 2. *A retried posting writes one ledger entry.* The worker runs with `CRASH_AFTER_LEDGER_INSERT=1`, so it exits (status 3) right after the posting transaction commits and before Temporal learns the activity finished. At that point one ledger row exists and the workflow is still running. After the 10-second activity timeout, a new worker retries the posting. The workflow history shows the posting activity on attempt 2, the workflow returns the original entry's ID, and the ledger still holds exactly one $18.40 meals row.
+3. *An agent submits over MCP and a person approves.* The official MCP Go SDK client starts `spend-guard-mcp` as a child process, with the real API, worker, PostgreSQL and Temporal behind it. `tools/list` returns exactly `check_policy` and `submit_expense`. `check_policy` on a $600 flight answers `needs_approval` in `travel`. `submit_expense` with that receipt, repeated until the workflow has evaluated it, reports `needs_approval` with "$600.00 exceeds the travel limit of $500.00". A manager approves through the HTTP API, the next `submit_expense` call reports `posted`, and the ledger holds one $600.00 entry. The check-only client's `submit_expense` gets the tool error `forbidden: client policy-bot may not call submit_expense` and creates nothing, and an unknown token gets `unauthenticated: …`. The MCP server's log holds the tool, status and latency, not the token or the receipt.
 
 These tests kill worker processes only. They do not simulate loss of the Temporal server (the dev server keeps history in memory), PostgreSQL crashes or power loss, network partitions, or a long-running production cluster. The point here is the durable wait; a separate project, Payout Replay, examines worker loss on both sides of a commit.
 
@@ -168,7 +206,8 @@ The three browser specs run serially against one server and database, and each i
 ## Limits
 
 - Local only, synthetic merchants, receipts and amounts; no card network.
-- No authentication: the acting admin, approver or operator is a self-asserted `X-Actor` header, shown as "Acting as" in the UI.
+- The admin UI and its `/api` have no authentication: the acting admin, approver or operator is a self-asserted `X-Actor` header, shown as "Acting as" in the UI. Only `/v1` authenticates.
+- `/v1` tokens do not expire; revoking one means deleting its `api_clients` row. The MCP server speaks stdio only, and there is one API version.
 - Limits are per transaction, not per period.
 - One Temporal dev server with in-memory persistence; one worker process at a time in the tests.
 - The receipts come from one template generator as text, not OCR of real images. With 48 test cases one case is about 2 percentage points, and no confidence intervals are reported. One model and one prompt were evaluated, and the prompt was adjusted on a dev split drawn from the same generator. The injection cases cover four phrasings.
