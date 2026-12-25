@@ -1,0 +1,10 @@
+# Turns the public setup into a demo that anyone may enter: the proxy also serves sign-in tokens for sample people.
+# Never use it for real data. scripts/demo.sh runs it and scripts/demo-server.sh sets up a machine for it.
+services:
+  proxy:
+    command: [caddy, run, --config, /etc/caddy/demo/Caddyfile, --adapter, caddyfile]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    volumes:
+      - ./deploy/demo:/etc/caddy/demo:ro
+      - ./demo:/srv/demo:ro

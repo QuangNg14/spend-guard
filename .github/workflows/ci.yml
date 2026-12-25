@@ -52,6 +52,18 @@ jobs:
       - name: The public overlay still merges with the stack
         run: docker compose -f compose.yaml -f compose.public.yaml config -q
         env: {POSTGRES_PASSWORD: x, DOMAIN: localhost}
+      - name: Public demo, before and after a reset
+        run: |
+          scripts/demo.sh
+          token() { curl -ksS https://localhost/demo.json | jq -r '.[0].token'; }
+          status() { curl -ksS -o /dev/null -w '%{http_code}' https://localhost/api/me -H "Authorization: Bearer $1"; }
+          before=$(token)
+          test "$(status "$before")" = 200
+          scripts/demo.sh
+          test "$(status "$before")" = 401
+          test "$(status "$(token)")" = 200
+          docker compose -p spend-guard-demo down -v
+        env: {POSTGRES_PASSWORD: x, DOMAIN: localhost}
       - name: Alert rules
         run: docker run --rm --entrypoint promtool -v "$PWD/deploy:/d:ro" prom/prometheus:v3.17.0 test rules /d/alerts_test.yml
       - name: Kubernetes, with every pod replaced under traffic

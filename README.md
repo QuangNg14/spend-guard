@@ -221,6 +221,18 @@ docker compose -f compose.yaml -f compose.public.yaml up -d --build
 
 [`compose.public.yaml`](compose.public.yaml) adds a Caddy proxy that gets and renews the certificate, redirects HTTP to HTTPS and opens only ports 80 and 443. The dashboard, traces, metrics and Temporal's UI have no sign-in and stay on loopback; reach them with `ssh -L 3000:127.0.0.1:3000 you@machine`. It was tested with a certificate from Caddy's own authority on `localhost`, not yet with a public domain. At rest the whole stack used about 450 MB of memory; building the image takes more. After Docker was restarted, as in a reboot, it answered again within seconds with its data. One machine has no failover, so schedule `scripts/backup.sh` and copy the file elsewhere.
 
+### A public demo
+
+[`scripts/demo-server.sh`](scripts/demo-server.sh) turns a new Ubuntu 24.04 machine (2 CPUs, 4 GB) into a demo that anyone may enter. Paste this where the cloud provider asks for a startup script, and point the domain at the machine:
+
+```sh
+#!/bin/bash
+export DOMAIN=spend.example.com   # leave this line out to use a free sslip.io name
+curl -fsSL https://raw.githubusercontent.com/QuangNg14/spend-guard/main/scripts/demo-server.sh | bash
+```
+
+The sign-in page then offers a manager, an employee and an admin, each one click away. They are ordinary sign-ins: the proxy serves their tokens in a file that exists only in the demo ([`compose.demo.yaml`](compose.demo.yaml)), so the server has no demo mode to misuse. Visitors share one set of made-up data and can type anything into it, so [`scripts/demo.sh`](scripts/demo.sh) deletes it all and starts over every two hours. Requests that arrive meanwhile wait for the new server: during a reset under steady requests none failed, and the slowest took 5 seconds. Never put real data in it.
+
 ### Kubernetes
 
 [`deploy/k8s/spend-guard.yaml`](deploy/k8s/spend-guard.yaml) runs two servers and two workers with probes, disruption budgets, a network policy and no privileges. It expects PostgreSQL and Temporal elsewhere and reads their addresses from a Secret; its first lines say how to create it. `scripts/k8s-smoke.sh` deploys it to the current context in a namespace of its own, with throwaway databases, and checks the rolling restart described above.
