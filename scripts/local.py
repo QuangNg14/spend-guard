@@ -1,6 +1,7 @@
 """Run Spend Guard or its tests against a fresh, loopback-only PostgreSQL cluster."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import secrets
@@ -14,6 +15,10 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 # Temporal CLI 1.10.1 (Temporal Server 1.32.2), pinned by digest.
 TEMPORAL_IMAGE = "temporalio/temporal@sha256:b228dadf9cdb6c7c02a1394b89dd76f827aac9760e458fce42f0899a10141225"
+
+
+# The people local runs use, with the roles each one holds.
+PEOPLE = {"admin": "admin", "manager": "approver", "finance": "finance", "ops": "operator", "dana": ""}
 
 
 def pg_bin() -> Path:
@@ -67,6 +72,12 @@ def start_temporal(env: dict) -> str:
     return name
 
 
+def issue_tokens(person: Path, env: dict) -> dict[str, str]:
+    return {name: subprocess.run([str(person), "-id", f"{name}@example.test", "-roles", roles, "-ttl", "24h"],
+                                 env=env, check=True, capture_output=True, text=True).stdout.strip()
+            for name, roles in PEOPLE.items()}
+
+
 def run(mode: str) -> None:
     bin_dir = pg_bin()
     suffix = ".exe" if os.name == "nt" else ""
@@ -106,17 +117,23 @@ def run(mode: str) -> None:
                 sh(["npm", "run", "build"], env, ROOT / "web")
             if mode != "up":
                 env["LISTEN_ADDR"] = f"127.0.0.1:{free_port()}"
+                env["RATE_LIMIT"] = "0"  # the load generator is one person
                 env["BASE_URL"] = "http://" + env["LISTEN_ADDR"]
             procs.append(subprocess.Popen([worker], cwd=ROOT, env=env))
             procs.append(subprocess.Popen([server], cwd=ROOT, env=env))
             wait_for_port(env.get("LISTEN_ADDR", "127.0.0.1:8080"), procs[-1])
+            tokens = issue_tokens(root / "bin" / ("person" + suffix), env)
             if mode == "e2e":
-                sh(["npx", "playwright", "test"], env, ROOT / "web")
+                sh(["npx", "playwright", "test"], {**env, "E2E_TOKENS": json.dumps(tokens)}, ROOT / "web")
             elif mode == "bench":
+                env["SPEND_GUARD_TOKEN"] = tokens["admin"]
                 loadtest = [str(root / "bin" / ("loadtest" + suffix)), "-url", env["BASE_URL"]]
                 print("synchronous_commit = on (default)", flush=True)
                 for clients in ("1", "16"):
                     sh(loadtest + ["-c", clients], env)
+                print("a monthly budget on every category", flush=True)
+                for clients in ("1", "16"):
+                    sh(loadtest + ["-c", clients, "-budget", "100000000"], env)
                 procs[-1].terminate()
                 procs[-1].wait()
                 no_sync = {**env, "DATABASE_URL": env["DATABASE_URL"] + "&options=-c%20synchronous_commit%3Doff"}
@@ -129,6 +146,8 @@ def run(mode: str) -> None:
                 with token_file.open("w", encoding="ascii") as f:
                     subprocess.run([str(root / "bin" / ("apiclient" + suffix)), "-id", "local-agent",
                                     "-scopes", "check_policy,submit_expense"], cwd=ROOT, env=env, stdout=f, check=True)
+                token_file.with_name("people.json").write_text(json.dumps(tokens, indent=2), encoding="ascii")
+                print(f"Sign-in tokens for {', '.join(PEOPLE)}: {token_file.with_name('people.json')} (deleted on exit)", flush=True)
                 print(f"Temporal UI: http://{env['TEMPORAL_UI']}", flush=True)
                 print(f"MCP token for client local-agent: {token_file} (deleted on exit)", flush=True)
                 print("Ctrl-C stops everything", flush=True)

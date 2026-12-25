@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { call, dollars, outcomeLabel, toCents, type AuditEntry, type Decision, type LedgerEntry } from "./api";
+import { call, dollars, outcomeLabel, toCents, type AuditEntry, type Decision, type LedgerEntry, type Person, type Role } from "./api";
 
 interface Fields {
   merchant: string;
@@ -45,14 +45,16 @@ const statusLabel: Record<string, string> = {
   needs_receipt: "Receipt unreadable, needs a person",
 };
 
-export function ExpensesPage({ actor }: { actor: string }) {
+export function ExpensesPage({ me }: { me: Person }) {
   const [text, setText] = useState(sample);
-  const [employee, setEmployee] = useState("dana@example.test");
   const [list, setList] = useState<Expense[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  const refresh = () => call<Expense[]>("GET", "/api/expenses").then(setList);
+  const refresh = () =>
+    call<Expense[]>("GET", "/api/expenses")
+      .then(setList)
+      .catch((e) => setError(e.message));
   useEffect(() => {
     refresh();
     const timer = setInterval(refresh, 1500);
@@ -62,7 +64,7 @@ export function ExpensesPage({ actor }: { actor: string }) {
   const submit = async () => {
     setError("");
     try {
-      const e = await call<Expense>("POST", "/api/expenses", { id: crypto.randomUUID(), employee, receiptText: text });
+      const e = await call<Expense>("POST", "/api/expenses", { id: crypto.randomUUID(), receiptText: text });
       setSelected(e.id);
       refresh();
     } catch (e) {
@@ -73,12 +75,6 @@ export function ExpensesPage({ actor }: { actor: string }) {
   return (
     <section>
       <h2>Submit an expense</h2>
-      <div className="grid">
-        <label>
-          Employee
-          <input value={employee} onChange={(e) => setEmployee(e.target.value)} />
-        </label>
-      </div>
       <textarea aria-label="Receipt text" rows={9} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="actions">
         <button type="button" className="primary" onClick={submit}>
@@ -117,12 +113,12 @@ export function ExpensesPage({ actor }: { actor: string }) {
           ))}
         </tbody>
       </table>
-      {selected && <ExpenseView id={selected} actor={actor} status={list.find((e) => e.id === selected)?.status} />}
+      {selected && <ExpenseView id={selected} me={me} status={list.find((e) => e.id === selected)?.status} />}
     </section>
   );
 }
 
-function CorrectionForm({ id, actor, fields, onDone }: { id: string; actor: string; fields: Fields; onDone: () => void }) {
+function CorrectionForm({ id, fields, onDone }: { id: string; fields: Fields; onDone: () => void }) {
   const [merchant, setMerchant] = useState(fields.merchant);
   const [date, setDate] = useState(fields.date);
   const [currency, setCurrency] = useState(fields.currency);
@@ -135,12 +131,11 @@ function CorrectionForm({ id, actor, fields, onDone }: { id: string; actor: stri
     if (totalCents === null || totalCents === 0) return setError("Amount must be a positive dollar amount");
     setError("");
     try {
-      await call(
-        "POST",
-        `/api/expenses/${id}/corrections`,
-        { id: crypto.randomUUID(), fields: { merchant, date, currency, totalCents }, reason },
-        actor,
-      );
+      await call("POST", `/api/expenses/${id}/corrections`, {
+        id: crypto.randomUUID(),
+        fields: { merchant, date, currency, totalCents },
+        reason,
+      });
       onDone();
     } catch (err) {
       setError((err as Error).message);
@@ -186,7 +181,7 @@ function CorrectionForm({ id, actor, fields, onDone }: { id: string; actor: stri
   );
 }
 
-function ExpenseView({ id, actor, status }: { id: string; actor: string; status?: string }) {
+function ExpenseView({ id, me, status }: { id: string; me: Person; status?: string }) {
   const [e, setE] = useState<ExpenseDetail | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -199,12 +194,13 @@ function ExpenseView({ id, actor, status }: { id: string; actor: string; status?
   const decide = async (approved: boolean) => {
     setError("");
     try {
-      await call("POST", `/api/expenses/${id}/approval`, { approved, note }, actor);
+      await call("POST", `/api/expenses/${id}/approval`, { approved, note });
     } catch (err) {
       setError((err as Error).message);
     }
   };
-  const waiting = e.status === "needs_approval" || e.status === "escalated";
+  const own = e.employee.trim().toLowerCase() === me.id;
+  const decider: Role | null = e.status === "needs_approval" ? "approver" : e.status === "escalated" ? "finance" : null;
 
   return (
     <div className="panel" data-testid="expense">
@@ -217,7 +213,7 @@ function ExpenseView({ id, actor, status }: { id: string; actor: string; status?
           {e.fields && (
             <dl>
               <dt>Merchant</dt>
-              <dd>{e.fields.merchant || "—"}</dd>
+              <dd>{e.fields.merchant || "not found"}</dd>
               <dt>Category</dt>
               <dd>{e.category || "unknown"}</dd>
               <dt>Date</dt>
@@ -244,11 +240,12 @@ function ExpenseView({ id, actor, status }: { id: string; actor: string; status?
               </ul>
             </div>
           )}
-          {waiting && (
+          {decider && own && <p className="muted">Someone else must decide on your expense.</p>}
+          {decider && !own && me.roles.includes(decider) && (
             <div className="actions">
               <input aria-label="Approval note" placeholder="note" value={note} onChange={(ev) => setNote(ev.target.value)} />
               <button type="button" className="primary" onClick={() => decide(true)}>
-                Approve as {actor}
+                Approve
               </button>
               <button type="button" onClick={() => decide(false)}>
                 Reject
@@ -256,8 +253,8 @@ function ExpenseView({ id, actor, status }: { id: string; actor: string; status?
             </div>
           )}
           {error && <p className="error">{error}</p>}
-          {e.status === "posted" && e.fields && (
-            <CorrectionForm key={e.ledger.length} id={id} actor={actor} fields={e.fields} onDone={load} />
+          {e.status === "posted" && e.fields && !own && me.roles.includes("operator") && (
+            <CorrectionForm key={e.ledger.length} id={id} fields={e.fields} onDone={load} />
           )}
         </div>
       </div>

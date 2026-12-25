@@ -114,7 +114,7 @@ export function TransactionsPage() {
               </td>
               <td>{outcomeLabel[t.decision.outcome]}</td>
               <td>v{t.decision.policyVersion}</td>
-              <td>{t.ledgerEntryId ? `#${t.ledgerEntryId}` : "—"}</td>
+              <td>{t.ledgerEntryId ? `#${t.ledgerEntryId}` : ""}</td>
             </tr>
           ))}
         </tbody>

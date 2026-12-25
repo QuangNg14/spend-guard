@@ -64,7 +64,7 @@ func TestCorrectionReversesAndRepostsWithoutEditingTheLedger(t *testing.T) {
 
 	// Raising the live meals limit to $100 must not matter: corrections use the policy version of the original decision.
 	if code := c.call("PUT", "/api/policy", policyEdit{BaseVersion: 1, Policy: policy.Policy{
-		CategoryLimits: map[string]int64{"meals": 10000}, ReceiptRequiredCents: 2500}}, nil); code != 200 {
+		CategoryLimits: map[string]int64{"meals": 10000}, MonthlyBudgets: map[string]int64{}, ReceiptRequiredCents: 2500}}, nil); code != 200 {
 		t.Fatalf("policy edit: status %d", code)
 	}
 	overLimit := fixed

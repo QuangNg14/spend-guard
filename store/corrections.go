@@ -82,6 +82,10 @@ func CorrectExpense(ctx context.Context, db *pgxpool.Pool, expenseID, correction
 		source).Scan(&active.ID, &active.Account, &active.AmountCents, &active.Currency); err != nil {
 		return fmt.Errorf("finding the active ledger entry: %w", err)
 	}
+	spend := f.Spend()
+	if err := lockCategories(ctx, tx, active.Account, spend.Category); err != nil {
+		return err
+	}
 	var reversal int64
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO ledger_entries (idempotency_key, source, account, amount_cents, currency, reverses)
@@ -94,8 +98,8 @@ func CorrectExpense(ctx context.Context, db *pgxpool.Pool, expenseID, correction
 	if err != nil {
 		return err
 	}
-	spend := f.Spend()
-	d := policy.Evaluate(p, spend)
+	p.MonthlyBudgets = nil // The money is already spent; correcting the record cannot be refused for lack of budget.
+	d := policy.Evaluate(p, spend, 0)
 	status = "reversed"
 	var corrected *int64
 	if d.Outcome == policy.Approved {

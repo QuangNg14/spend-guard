@@ -1,0 +1,8 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+rule_files: [alerts.yml]
+scrape_configs:
+  - job_name: spend-guard
+    static_configs:
+      - targets: ["server:9000", "worker:9000"]

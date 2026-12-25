@@ -85,6 +85,26 @@ legend {
   min-width: 200px;
 }
 
+.row > label[for^="limit-"] {
+  min-width: 90px;
+}
+
+.row > input {
+  width: 100px;
+}
+
+.budget {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.budget meter {
+  width: 80px;
+}
+
 .prefix {
   color: var(--muted);
 }

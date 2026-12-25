@@ -1,0 +1,61 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: {go-version: stable}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json}
+      - name: Format, vet and lint
+        run: |
+          test -z "$(gofmt -l . | tee /dev/stderr)"
+          go vet -tags=integration ./...
+          go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -tags=integration ./...
+      - name: Known vulnerabilities
+        run: |
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+          npm audit --prefix web --audit-level=high
+      - name: Receipt extraction gate
+        run: go run ./cmd/eval
+      - name: Find the runner's PostgreSQL
+        run: echo "PG_BIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)" >> "$GITHUB_ENV"
+      - name: Integration tests under the race detector
+        run: python3 scripts/local.py test
+        env: {GOFLAGS: -race}
+      - name: Browser tests
+        run: |
+          npm ci --prefix web
+          (cd web && npx playwright install --with-deps chromium)
+          python3 scripts/local.py e2e
+
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t spend-guard .
+      - name: Whole stack
+        run: ./scripts/smoke.sh
+      - name: The public overlay still merges with the stack
+        run: docker compose -f compose.yaml -f compose.public.yaml config -q
+        env: {POSTGRES_PASSWORD: x, DOMAIN: localhost}
+      - name: Alert rules
+        run: docker run --rm --entrypoint promtool -v "$PWD/deploy:/d:ro" prom/prometheus:v3.17.0 test rules /d/alerts_test.yml
+      - name: Kubernetes, with every pod replaced under traffic
+        run: |
+          kind create cluster --wait 90s
+          kind load docker-image spend-guard
+          ./scripts/k8s-smoke.sh

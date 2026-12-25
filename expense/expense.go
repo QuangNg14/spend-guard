@@ -10,6 +10,7 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/QuangNg14/spend-guard/internal/telemetry"
 	"github.com/QuangNg14/spend-guard/policy"
 	"github.com/QuangNg14/spend-guard/receipt"
 	"github.com/QuangNg14/spend-guard/store"
@@ -115,6 +116,9 @@ func (a *Activities) Extract(ctx context.Context, expenseID string) (receipt.Fie
 
 func (a *Activities) Evaluate(ctx context.Context, expenseID string, f receipt.Fields) (policy.Decision, error) {
 	d, err := store.DecideExpense(ctx, a.DB, expenseID, f.Spend())
+	if err == nil {
+		telemetry.Decision(ctx, "expense", string(d.Outcome))
+	}
 	return d, permanent(err)
 }
 

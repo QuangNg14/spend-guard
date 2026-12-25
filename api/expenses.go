@@ -18,22 +18,20 @@ import (
 
 type expenseRequest struct {
 	ID          string `json:"id"`
-	Employee    string `json:"employee"`
 	ReceiptText string `json:"receiptText"`
 }
 
-// postExpense stores the receipt, then starts the workflow under the expense id, so a retry neither duplicates the
-// expense nor starts a second workflow.
-func (s *Server) postExpense(w http.ResponseWriter, r *http.Request) {
+// postExpense submits an expense of the signed-in person's own.
+func (s *Server) postExpense(w http.ResponseWriter, r *http.Request, p store.Person) {
 	var req expenseRequest
 	if !decode(w, r, &req) {
 		return
 	}
-	if strings.TrimSpace(req.ID) == "" || strings.TrimSpace(req.Employee) == "" || strings.TrimSpace(req.ReceiptText) == "" {
-		fail(w, http.StatusBadRequest, "id, employee and receiptText are required")
+	if strings.TrimSpace(req.ID) == "" || strings.TrimSpace(req.ReceiptText) == "" {
+		fail(w, http.StatusBadRequest, "id and receiptText are required")
 		return
 	}
-	if _, err := s.startExpense(r.Context(), req); err != nil {
+	if _, err := s.startExpense(r.Context(), req.ID, p.ID, req.ReceiptText); err != nil {
 		reply(w, 0, nil, err)
 		return
 	}
@@ -41,34 +39,72 @@ func (s *Server) postExpense(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusAccepted, e, err)
 }
 
-func (s *Server) startExpense(ctx context.Context, req expenseRequest) (bool, error) {
-	created, err := store.CreateExpense(ctx, s.DB, req.ID, req.Employee, req.ReceiptText)
+// startExpense stores the receipt, then starts the workflow under the expense id, so a retry neither duplicates the
+// expense nor starts a second workflow.
+func (s *Server) startExpense(ctx context.Context, id, employee, receiptText string) (bool, error) {
+	created, err := store.CreateExpense(ctx, s.DB, id, employee, receiptText)
 	if err != nil {
 		return false, err
 	}
-	_, err = s.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
-		ID:                    req.ID,
-		TaskQueue:             s.TaskQueue,
-		WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE,
+	_, err = s.startWorkflow(ctx, id)
+	return created, err
+}
+
+// startWorkflow reports whether the expense had no workflow yet.
+func (s *Server) startWorkflow(ctx context.Context, id string) (bool, error) {
+	_, err := s.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
+		ID:                                       id,
+		TaskQueue:                                s.TaskQueue,
+		WorkflowIDReusePolicy:                    enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE,
+		WorkflowExecutionErrorWhenAlreadyStarted: true,
 	}, expense.Workflow, expense.Input{
-		ExpenseID:         req.ID,
+		ExpenseID:         id,
 		ApprovalTimeout:   s.ApprovalTimeout,
 		EscalationTimeout: s.EscalationTimeout,
 	})
 	var started *serviceerror.WorkflowExecutionAlreadyStarted
 	if errors.As(err, &started) {
-		err = nil
+		return false, nil
 	}
-	return created, err
+	return err == nil, err
 }
 
-func (s *Server) listExpenses(w http.ResponseWriter, r *http.Request) {
-	es, err := store.RecentExpenses(r.Context(), s.DB, 20)
+// Resume starts a workflow for every expense in the given statuses that has none and has not changed for longer than
+// age, and returns how many it started. The receipt goes to PostgreSQL and the workflow to Temporal, so a server that
+// stops in between, or a Temporal that lost its data, leaves an expense nobody is working on. A new workflow
+// continues from the recorded status; starting one that exists changes nothing.
+func (s *Server) Resume(ctx context.Context, statuses []string, age time.Duration) (int, error) {
+	ids, err := store.Untouched(ctx, s.DB, statuses, age)
+	if err != nil {
+		return 0, err
+	}
+	resumed := 0
+	for _, id := range ids {
+		started, err := s.startWorkflow(ctx, id)
+		if err != nil {
+			return resumed, err
+		}
+		if started {
+			resumed++
+		}
+	}
+	return resumed, nil
+}
+
+func (s *Server) listExpenses(w http.ResponseWriter, r *http.Request, p store.Person) {
+	employee := p.ID
+	if p.Has(reviewers...) {
+		employee = ""
+	}
+	es, err := store.RecentExpenses(r.Context(), s.DB, employee, 20)
 	reply(w, http.StatusOK, es, err)
 }
 
-func (s *Server) getExpense(w http.ResponseWriter, r *http.Request) {
+func (s *Server) getExpense(w http.ResponseWriter, r *http.Request, p store.Person) {
 	e, err := store.GetExpense(r.Context(), s.DB, r.PathValue("id"))
+	if err == nil && !p.Is(e.Employee) && !p.Has(reviewers...) {
+		err = store.ErrNotFound // do not confirm that someone else's expense exists
+	}
 	reply(w, http.StatusOK, e, err)
 }
 
@@ -83,13 +119,8 @@ type correctionRequest struct {
 	Reason string         `json:"reason"`
 }
 
-func (s *Server) correctExpense(w http.ResponseWriter, r *http.Request) {
-	actor := strings.TrimSpace(r.Header.Get("X-Actor"))
+func (s *Server) correctExpense(w http.ResponseWriter, r *http.Request, p store.Person) {
 	var req correctionRequest
-	if actor == "" {
-		fail(w, http.StatusBadRequest, "X-Actor header is required")
-		return
-	}
 	if !decode(w, r, &req) {
 		return
 	}
@@ -104,21 +135,27 @@ func (s *Server) correctExpense(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "date must be YYYY-MM-DD or empty")
 	default:
 		id := r.PathValue("id")
-		if err := store.CorrectExpense(r.Context(), s.DB, id, req.ID, actor, req.Reason, f); err != nil {
+		e, err := store.GetExpense(r.Context(), s.DB, id)
+		if err != nil {
 			reply(w, 0, nil, err)
 			return
 		}
-		e, err := store.GetExpense(r.Context(), s.DB, id)
+		if p.Is(e.Employee) {
+			fail(w, http.StatusForbidden, "someone else must correct your expense")
+			return
+		}
+		if err := store.CorrectExpense(r.Context(), s.DB, id, req.ID, p.ID, req.Reason, f); err != nil {
+			reply(w, 0, nil, err)
+			return
+		}
+		e, err = store.GetExpense(r.Context(), s.DB, id)
 		reply(w, http.StatusOK, e, err)
 	}
 }
 
-func (s *Server) approveExpense(w http.ResponseWriter, r *http.Request) {
-	actor := strings.TrimSpace(r.Header.Get("X-Actor"))
-	if actor == "" {
-		fail(w, http.StatusBadRequest, "X-Actor header is required")
-		return
-	}
+// approveExpense passes a decision to the waiting workflow. A manager decides first and finance after escalation,
+// and nobody decides on their own expense, whatever roles they hold.
+func (s *Server) approveExpense(w http.ResponseWriter, r *http.Request, p store.Person) {
 	var req approvalRequest
 	if !decode(w, r, &req) {
 		return
@@ -129,11 +166,17 @@ func (s *Server) approveExpense(w http.ResponseWriter, r *http.Request) {
 		reply(w, 0, nil, err)
 		return
 	}
-	if e.Status != "needs_approval" && e.Status != "escalated" {
+	role := map[string]string{"needs_approval": store.RoleApprover, "escalated": store.RoleFinance}[e.Status]
+	switch {
+	case role == "":
 		fail(w, http.StatusConflict, "expense is "+e.Status+", not waiting for approval")
-		return
+	case p.Is(e.Employee):
+		fail(w, http.StatusForbidden, "someone else must decide on your expense")
+	case !p.Has(role):
+		fail(w, http.StatusForbidden, "this expense now needs the role "+role)
+	default:
+		err = s.Temporal.SignalWorkflow(r.Context(), id, "", expense.ApprovalSignal,
+			expense.Approval{Approved: req.Approved, Approver: p.ID, Note: req.Note})
+		reply(w, http.StatusAccepted, map[string]string{"status": "signalled"}, err)
 	}
-	err = s.Temporal.SignalWorkflow(r.Context(), id, "", expense.ApprovalSignal,
-		expense.Approval{Approved: req.Approved, Approver: actor, Note: req.Note})
-	reply(w, http.StatusAccepted, map[string]string{"status": "signalled"}, err)
 }

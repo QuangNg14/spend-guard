@@ -42,11 +42,11 @@ func newV1(t *testing.T) v1Env {
 	srv := httptest.NewServer(s.Routes())
 	t.Cleanup(srv.Close)
 	ctx := context.Background()
-	full, err := store.CreateClient(ctx, db, "agent-full", []string{ScopeCheckPolicy, ScopeSubmitExpense})
+	full, err := store.CreateClient(ctx, db, "test", "agent-full", []string{ScopeCheckPolicy, ScopeSubmitExpense}, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	checkOnly, err := store.CreateClient(ctx, db, "agent-check", []string{ScopeCheckPolicy})
+	checkOnly, err := store.CreateClient(ctx, db, "test", "agent-check", []string{ScopeCheckPolicy}, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestV1LogsOnlyMethodClientStatusAndLatency(t *testing.T) {
 	e.temporal.Close()
 	status, _ := e.post(t, "/v1/expenses", "Bearer "+e.full, `{"id":"log-3","employee":"dana@example.test","receiptText":"`+receipt+`"}`)
 	out := buf.String()
-	if status != 500 || !regexp.MustCompile(`v1 method=submit_expense client=agent-full status=500 latency=\S+ error=(temporal \w+|canceled|other)\n`).MatchString(out) {
+	if status != 500 || !regexp.MustCompile(`v1 method=submit_expense client=agent-full status=500 latency=\S+ error=("temporal \w+"|canceled|other)\n`).MatchString(out) {
 		t.Errorf("failure line missing or not categorised (status %d):\n%s", status, out)
 	}
 	for _, want := range []string{

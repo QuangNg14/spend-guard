@@ -3,7 +3,6 @@
 package expense_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -20,7 +19,7 @@ import (
 )
 
 // mcpSession starts the stdio MCP server as a child process with the given token and connects a real MCP client.
-func (h *harness) mcpSession(token string, stderr *bytes.Buffer) *mcp.ClientSession {
+func (h *harness) mcpSession(token string, stderr *output) *mcp.ClientSession {
 	h.t.Helper()
 	bin := os.Getenv("MCP_BIN")
 	if bin == "" {
@@ -60,15 +59,15 @@ func TestAgentSubmitsOverMCPAndAHumanApproves(t *testing.T) {
 	h := newHarness(t, time.Hour)
 	h.startWorker()
 	ctx := context.Background()
-	full, err := store.CreateClient(ctx, h.db, "expense-bot", []string{api.ScopeCheckPolicy, api.ScopeSubmitExpense})
+	full, err := store.CreateClient(ctx, h.db, "test", "expense-bot", []string{api.ScopeCheckPolicy, api.ScopeSubmitExpense}, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	checkOnly, err := store.CreateClient(ctx, h.db, "policy-bot", []string{api.ScopeCheckPolicy})
+	checkOnly, err := store.CreateClient(ctx, h.db, "test", "policy-bot", []string{api.ScopeCheckPolicy}, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var adapterLog bytes.Buffer
+	var adapterLog output
 	agent := h.mcpSession(full, &adapterLog)
 
 	tools, err := agent.ListTools(ctx, nil)
@@ -119,7 +118,7 @@ func TestAgentSubmitsOverMCPAndAHumanApproves(t *testing.T) {
 		t.Fatalf("ledger: %+v", rows)
 	}
 
-	limited := h.mcpSession(checkOnly, &bytes.Buffer{})
+	limited := h.mcpSession(checkOnly, &output{})
 	_, errText = call[api.ExpenseResponse](t, limited, "submit_expense",
 		map[string]any{"id": "exp-mcp-2", "employee": "dana@example.test", "receiptText": lunchReceipt})
 	if errText != "forbidden: client policy-bot may not call submit_expense" {
@@ -130,7 +129,7 @@ func TestAgentSubmitsOverMCPAndAHumanApproves(t *testing.T) {
 	if exists {
 		t.Fatal("an out-of-scope call created an expense")
 	}
-	stranger := h.mcpSession("sg_not-a-token", &bytes.Buffer{})
+	stranger := h.mcpSession("sg_not-a-token", &output{})
 	if _, errText = call[api.PolicyCheckResponse](t, stranger, "check_policy",
 		map[string]any{"merchant": "Skyline Air", "amountCents": 100, "currency": "USD"}); !strings.HasPrefix(errText, "unauthenticated:") {
 		t.Fatalf("unknown token: %q", errText)

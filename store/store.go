@@ -3,22 +3,25 @@ package store
 
 import (
 	"context"
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 
 	"github.com/QuangNg14/spend-guard/policy"
 )
 
-//go:embed schema.sql
-var schema string
+//go:embed migrations/*.sql
+var migrations embed.FS
 
 var (
 	ErrInvalid  = errors.New("invalid request")
@@ -31,41 +34,64 @@ type querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-// Open connects and creates the schema on an empty database.
+// Open connects and applies any migration the database lacks.
 func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	db, err := pgxpool.New(ctx, url)
 	if err != nil {
 		return nil, err
 	}
-	var exists bool
-	if err := db.QueryRow(ctx, `SELECT to_regclass('public.policy_versions') IS NOT NULL`).Scan(&exists); err != nil {
+	if err := migrate(ctx, db); err != nil {
 		db.Close()
-		return nil, err
-	}
-	if !exists {
-		if _, err := db.Exec(ctx, schema); err != nil {
-			db.Close()
-			return nil, fmt.Errorf("apply schema: %w", err)
-		}
+		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	return db, nil
+}
+
+// migrationLock is an arbitrary key for the advisory lock below.
+const migrationLock = 7355608
+
+// migrate applies missing migrations while holding a lock, so servers and workers that start together take turns.
+// goose has a lock of its own, but looks for pending migrations before taking it, and polls every five seconds.
+func migrate(ctx context.Context, pool *pgxpool.Pool) error {
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, migrationLock); err != nil {
+		return err
+	}
+	defer conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1)`, migrationLock)
+
+	files, err := fs.Sub(migrations, "migrations")
+	if err != nil {
+		return err
+	}
+	db := stdlib.OpenDBFromPool(pool)
+	defer db.Close()
+	p, err := goose.NewProvider(goose.DialectPostgres, db, files)
+	if err != nil {
+		return err
+	}
+	_, err = p.Up(ctx)
+	return err
 }
 
 func CurrentPolicy(ctx context.Context, q querier) (policy.Policy, error) {
 	var p policy.Policy
 	err := q.QueryRow(ctx, `
-		SELECT version, category_limits, blocked_merchants, receipt_required_cents
+		SELECT version, category_limits, monthly_budgets, blocked_merchants, receipt_required_cents
 		FROM policy_versions ORDER BY version DESC LIMIT 1`).
-		Scan(&p.Version, &p.CategoryLimits, &p.BlockedMerchants, &p.ReceiptRequiredCents)
+		Scan(&p.Version, &p.CategoryLimits, &p.MonthlyBudgets, &p.BlockedMerchants, &p.ReceiptRequiredCents)
 	return p, err
 }
 
 func PolicyVersion(ctx context.Context, q querier, version int64) (policy.Policy, error) {
 	p := policy.Policy{Version: version}
 	err := q.QueryRow(ctx, `
-		SELECT category_limits, blocked_merchants, receipt_required_cents
+		SELECT category_limits, monthly_budgets, blocked_merchants, receipt_required_cents
 		FROM policy_versions WHERE version = $1`, version).
-		Scan(&p.CategoryLimits, &p.BlockedMerchants, &p.ReceiptRequiredCents)
+		Scan(&p.CategoryLimits, &p.MonthlyBudgets, &p.BlockedMerchants, &p.ReceiptRequiredCents)
 	return p, err
 }
 
@@ -76,6 +102,10 @@ func SavePolicy(ctx context.Context, db *pgxpool.Pool, actor string, baseVersion
 		merchants = append(merchants, strings.TrimSpace(m))
 	}
 	p.BlockedMerchants = merchants
+	if p.MonthlyBudgets == nil {
+		// Otherwise a page loaded before budgets existed would remove them all with its next save.
+		return policy.Policy{}, fmt.Errorf("%w: monthlyBudgets is required; send {} for no budgets", ErrInvalid)
+	}
 	if err := p.Validate(); err != nil {
 		return policy.Policy{}, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
@@ -92,14 +122,11 @@ func SavePolicy(ctx context.Context, db *pgxpool.Pool, actor string, baseVersion
 	if before.Version != baseVersion {
 		return policy.Policy{}, ErrStale
 	}
-	limits, err := json.Marshal(p.CategoryLimits)
-	if err != nil {
-		return policy.Policy{}, err
-	}
 	err = tx.QueryRow(ctx, `
-		INSERT INTO policy_versions (previous_version, category_limits, blocked_merchants, receipt_required_cents, created_by)
-		VALUES ($1, $2, $3, $4, $5) RETURNING version`,
-		baseVersion, limits, p.BlockedMerchants, p.ReceiptRequiredCents, actor).Scan(&p.Version)
+		INSERT INTO policy_versions
+			(previous_version, category_limits, monthly_budgets, blocked_merchants, receipt_required_cents, created_by)
+		VALUES ($1, $2, $3, $4, $5, $6) RETURNING version`,
+		baseVersion, p.CategoryLimits, p.MonthlyBudgets, p.BlockedMerchants, p.ReceiptRequiredCents, actor).Scan(&p.Version)
 	if isUniqueViolation(err) {
 		return policy.Policy{}, ErrStale
 	}
@@ -124,17 +151,16 @@ type Transaction struct {
 // DecideTransaction evaluates a card spend against the current policy and posts approved spend to the ledger.
 // Repeating an id returns the first decision; the boolean reports that replay.
 func DecideTransaction(ctx context.Context, db *pgxpool.Pool, id string, s policy.Spend) (Transaction, bool, error) {
-	tx, err := db.Begin(ctx)
+	tx, err := db.BeginTx(ctx, decisionTx)
 	if err != nil {
 		return Transaction{}, false, err
 	}
 	defer tx.Rollback(ctx)
 
-	p, err := CurrentPolicy(ctx, tx)
+	d, err := decide(ctx, tx, s)
 	if err != nil {
 		return Transaction{}, false, err
 	}
-	d := policy.Evaluate(p, s)
 	tag, err := tx.Exec(ctx, `
 		INSERT INTO card_transactions (id, merchant, category, amount_cents, currency, outcome, receipt_required, reasons, policy_version)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING`,

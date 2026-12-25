@@ -9,6 +9,7 @@ import (
 type Policy struct {
 	Version              int64            `json:"version"`
 	CategoryLimits       map[string]int64 `json:"categoryLimits"`
+	MonthlyBudgets       map[string]int64 `json:"monthlyBudgets"` // a category without one has no budget
 	BlockedMerchants     []string         `json:"blockedMerchants"`
 	ReceiptRequiredCents int64            `json:"receiptRequiredCents"`
 }
@@ -40,7 +41,8 @@ type Decision struct {
 }
 
 // Evaluate applies every rule and returns the most severe outcome with a reason for each rule that fired.
-func Evaluate(p Policy, s Spend) Decision {
+// monthSpent is what the spend's category has already used of its budget this month; it is ignored without a budget.
+func Evaluate(p Policy, s Spend, monthSpent int64) Decision {
 	d := Decision{Outcome: Approved, PolicyVersion: p.Version}
 	if strings.TrimSpace(s.Merchant) == "" {
 		d.Reasons = append(d.Reasons, "no merchant was found")
@@ -78,6 +80,10 @@ func Evaluate(p Policy, s Spend) Decision {
 	case s.AmountCents > limit:
 		escalate(NeedsApproval, fmt.Sprintf("%s exceeds the %s limit of %s", Dollars(s.AmountCents), s.Category, Dollars(limit)))
 	}
+	if budget, ok := p.MonthlyBudgets[s.Category]; ok && s.Currency == "USD" && s.AmountCents > budget-monthSpent {
+		escalate(NeedsApproval, fmt.Sprintf("only %s of the %s monthly %s budget is left",
+			Dollars(max(0, budget-monthSpent)), Dollars(budget), s.Category))
+	}
 	if s.Review != "" {
 		escalate(NeedsApproval, s.Review)
 	}
@@ -102,6 +108,14 @@ func (p Policy) Validate() error {
 		}
 		if limit < 0 {
 			return fmt.Errorf("limit for %q must not be negative", c)
+		}
+	}
+	for c, budget := range p.MonthlyBudgets {
+		if _, ok := p.CategoryLimits[c]; !ok {
+			return fmt.Errorf("budget for %q needs a category limit too", c)
+		}
+		if budget < 0 {
+			return fmt.Errorf("budget for %q must not be negative", c)
 		}
 	}
 	for _, m := range p.BlockedMerchants {

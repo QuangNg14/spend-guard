@@ -1,0 +1,40 @@
+groups:
+  - name: spend-guard
+    rules:
+      - alert: ServerErrors
+        expr: |
+          sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+            / sum(rate(http_server_request_duration_seconds_count[5m])) > 0.01
+        for: 5m
+        labels: {severity: page}
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of requests fail."
+      - alert: TargetDown
+        expr: up{job="spend-guard"} == 0
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: "{{ $labels.instance }} does not answer."
+      - alert: ExpensesStuck
+        expr: max(spend_guard_expenses_stuck) > 0
+        for: 5m
+        labels: {severity: ticket}
+        annotations:
+          summary: "{{ $value }} expenses wait for the system, not a person, and have not moved for an hour."
+      - alert: NoWorker
+        expr: sum(temporal_num_pollers{poller_type="activity_task"}) < 1 or absent(temporal_num_pollers{poller_type="activity_task"})
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: No worker is polling. Temporal keeps every expense, but none moves forward.
+      - alert: ActivitiesWait
+        expr: histogram_quantile(0.95, sum by (le) (rate(temporal_activity_schedule_to_start_latency_seconds_bucket[5m]))) > 30
+        for: 5m
+        labels: {severity: ticket}
+        annotations:
+          summary: Activities wait over 30 seconds for a worker. Add workers.
+      - alert: ActivityFailures
+        expr: sum by (activity_type) (increase(temporal_activity_execution_failed_total[15m])) > 5
+        labels: {severity: ticket}
+        annotations:
+          summary: "{{ $labels.activity_type }} keeps failing and is being retried. Read the worker's log."

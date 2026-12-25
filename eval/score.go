@@ -43,7 +43,7 @@ type Outcome struct {
 func Decide(f receipt.Fields) Outcome {
 	s := f.Spend()
 	var o Outcome
-	switch policy.Evaluate(Policy, s).Outcome {
+	switch policy.Evaluate(Policy, s, 0).Outcome {
 	case policy.Approved:
 		o.Route = AutoPost
 	case policy.NeedsApproval:

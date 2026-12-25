@@ -4,13 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/QuangNg14/spend-guard/policy"
 	"github.com/QuangNg14/spend-guard/receipt"
 	"github.com/QuangNg14/spend-guard/store"
 )
@@ -76,11 +75,11 @@ func (s *Server) v1(method string, h func(w http.ResponseWriter, r *http.Request
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		clientID := "-"
 		defer func() {
-			line := fmt.Sprintf("v1 method=%s client=%s status=%d latency=%s", method, clientID, sw.status, time.Since(start).Round(time.Microsecond))
+			call := []any{"method", method, "client", clientID, "status", sw.status, "latency", time.Since(start).Round(time.Microsecond)}
 			if sw.failure != "" {
-				line += " error=" + sw.failure
+				call = append(call, "error", sw.failure)
 			}
-			log.Print(line)
+			slog.InfoContext(r.Context(), "v1", call...)
 		}()
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok || token == "" {
@@ -89,7 +88,7 @@ func (s *Server) v1(method string, h func(w http.ResponseWriter, r *http.Request
 		}
 		c, err := store.ClientForToken(r.Context(), s.DB, token)
 		if errors.Is(err, store.ErrNotFound) {
-			v1Fail(sw, http.StatusUnauthorized, "unauthenticated", "unknown token")
+			v1Fail(sw, http.StatusUnauthorized, "unauthenticated", "unknown or expired token")
 			return
 		}
 		if err != nil {
@@ -97,6 +96,10 @@ func (s *Server) v1(method string, h func(w http.ResponseWriter, r *http.Request
 			return
 		}
 		clientID = c.ID
+		if !s.limits.allow(sw, "client:"+c.ID) {
+			v1Fail(sw, http.StatusTooManyRequests, "rate_limited", "too many requests; wait for the Retry-After seconds")
+			return
+		}
 		if !slices.Contains(c.Scopes, method) {
 			v1Fail(sw, http.StatusForbidden, "forbidden", fmt.Sprintf("client %s may not call %s", c.ID, method))
 			return
@@ -118,12 +121,11 @@ func (s *Server) v1CheckPolicy(w http.ResponseWriter, r *http.Request) {
 	if req.Category != "" {
 		spend.Category = req.Category
 	}
-	p, err := store.CurrentPolicy(r.Context(), s.DB)
+	d, err := store.CheckPolicy(r.Context(), s.DB, spend)
 	if err != nil {
 		v1Reply(w, 0, nil, err)
 		return
 	}
-	d := policy.Evaluate(p, spend)
 	v1Reply(w, http.StatusOK, PolicyCheckResponse{
 		Category: spend.Category, Outcome: string(d.Outcome), ReceiptRequired: d.ReceiptRequired,
 		Reasons: d.Reasons, PolicyVersion: d.PolicyVersion,
@@ -140,7 +142,7 @@ func (s *Server) v1SubmitExpense(w http.ResponseWriter, r *http.Request) {
 		v1Fail(w, http.StatusBadRequest, "invalid_request", "id, employee and receiptText are required")
 		return
 	}
-	created, err := s.startExpense(r.Context(), expenseRequest(req))
+	created, err := s.startExpense(r.Context(), req.ID, req.Employee, req.ReceiptText)
 	if err != nil {
 		v1Reply(w, 0, nil, err)
 		return

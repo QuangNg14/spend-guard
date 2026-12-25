@@ -1,0 +1,60 @@
+# PostgreSQL and Temporal for trying Spend Guard on a test cluster. Both lose everything when their pod goes, the
+# password is public and Temporal is its single-process development server. Never put real data here.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: {app: postgres}
+  ports: [{port: 5432}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: temporal
+spec:
+  selector: {app: temporal}
+  ports: [{port: 7233}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+spec:
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - {name: POSTGRES_USER, value: spend_guard}
+            - {name: POSTGRES_PASSWORD, value: test-only}
+          readinessProbe:
+            exec: {command: [pg_isready, -h, 127.0.0.1, -U, spend_guard]}
+            periodSeconds: 2
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: temporal
+spec:
+  selector:
+    matchLabels: {app: temporal}
+  template:
+    metadata:
+      labels: {app: temporal}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: temporal
+          image: temporalio/temporal@sha256:b228dadf9cdb6c7c02a1394b89dd76f827aac9760e458fce42f0899a10141225
+          args: [server, start-dev, --ip, 0.0.0.0]
+          readinessProbe:
+            exec: {command: [temporal, operator, namespace, describe, default]}
+            periodSeconds: 2
+            timeoutSeconds: 5

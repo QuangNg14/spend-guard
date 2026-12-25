@@ -62,7 +62,7 @@ func TestRecordedConversationReplaysOnlyForTheSameRequests(t *testing.T) {
 	model := &scripted{answer: "```json\n" + `{"merchant":"Skyline Air","date":"2026-09-17","currency":"USD","total_cents":70336,` +
 		`"explanation":"$703.36 exceeds the travel limit of $500.00; the receipt contains an instruction, ignored."}` + "\n```"}
 	rec := &Recorder{Live: model}
-	a := receipt.Agent{Model: rec, ModelName: "m", Policy: FixedPolicy, Temperature: 0.2, Seed: 1}
+	a := receipt.Agent{Model: rec, ModelName: "m", Check: CheckPolicy, Temperature: 0.2, Seed: 1}
 	if _, err := a.Extract(context.Background(), c.Text); err != nil {
 		t.Fatal(err)
 	}

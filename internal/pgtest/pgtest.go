@@ -43,6 +43,15 @@ func New(t *testing.T) (*pgxpool.Pool, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
+		// Whatever a test did, the running totals must equal the ledger.
+		var wrong int
+		if err := db.QueryRow(ctx, `
+			SELECT count(*) FROM ledger_totals t FULL JOIN (
+				SELECT account, date_trunc('month', created_at AT TIME ZONE 'UTC')::date AS month, currency, sum(amount_cents) AS cents
+				FROM ledger_entries GROUP BY 1, 2, 3) l USING (account, month, currency)
+			WHERE t.amount_cents IS DISTINCT FROM l.cents`).Scan(&wrong); err != nil || wrong != 0 {
+			t.Errorf("%d monthly totals differ from the ledger, %v", wrong, err)
+		}
 		db.Close()
 		admin.Exec(ctx, "DROP DATABASE "+name+" WITH (FORCE)")
 		admin.Close(ctx)

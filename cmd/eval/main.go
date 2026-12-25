@@ -128,7 +128,7 @@ func recordMissing(ctx context.Context, cases []eval.Case, dir string, trials in
 				continue
 			}
 			rec := &eval.Recorder{Live: live}
-			a := receipt.Agent{Model: rec, ModelName: name, Policy: eval.FixedPolicy, Temperature: temperature, Seed: trial}
+			a := receipt.Agent{Model: rec, ModelName: name, Check: eval.CheckPolicy, Temperature: temperature, Seed: trial}
 			start := time.Now()
 			_, err := a.Extract(ctx, c.Text)
 			if len(rec.Turns) == 0 {

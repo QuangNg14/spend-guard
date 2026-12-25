@@ -1,10 +1,13 @@
+-- +goose Up
 -- Policy versions, card transactions, ledger entries and the audit log are append-only.
 
+-- +goose StatementBegin
 CREATE FUNCTION reject_change() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     RAISE EXCEPTION '% is append-only', TG_TABLE_NAME;
 END
 $$;
+-- +goose StatementEnd
 
 CREATE TABLE policy_versions (
     version                bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
