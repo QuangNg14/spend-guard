@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stretchr/testify v1.12.1
@@ -16,12 +16,12 @@ require (
 	go.opentelemetry.io/otel/sdk v1.48.0
 	go.opentelemetry.io/otel/sdk/metric v1.48.0
 	go.opentelemetry.io/otel/trace v1.48.0
-	go.temporal.io/api v1.64.3
-	go.temporal.io/sdk v1.52.0
+	go.temporal.io/api v1.64.6
+	go.temporal.io/sdk v1.53.0
 	go.temporal.io/sdk/contrib/envconfig v1.1.0
 	go.temporal.io/sdk/contrib/opentelemetry v0.9.0
-	golang.org/x/time v0.15.0
-	google.golang.org/grpc v1.85.0
+	golang.org/x/time v0.16.0
+	google.golang.org/grpc v1.86.0
 )
 
 require (
