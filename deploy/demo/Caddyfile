@@ -1,0 +1,15 @@
+{$DOMAIN} {
+	header Strict-Transport-Security max-age=31536000
+	# Sign-in tokens that anyone may use, written by scripts/demo.sh. The sign-in page offers them as buttons.
+	handle /demo.json {
+		root * /srv/demo
+		header Cache-Control no-store
+		file_server
+	}
+	handle {
+		# A reset replaces the server, so requests wait for the new one instead of failing.
+		reverse_proxy server:8080 {
+			lb_try_duration 30s
+		}
+	}
+}

@@ -15,14 +15,49 @@ const tabs = [
   { name: "Ledger & audit", roles: ["admin", "finance"] },
 ] as const satisfies { name: string; roles: Role[] }[];
 
+interface DemoPerson {
+  name: string;
+  does: string;
+  token: string;
+}
+
+// Only the public demo serves this file (compose.demo.yaml). Everywhere else it is missing and nobody is offered.
+const demoPeople = (): Promise<DemoPerson[]> =>
+  fetch("/demo.json").then((res) => (res.ok ? res.json() : []), () => []);
+
 function SignIn({ error, onToken }: { error: string; onToken: (token: string) => void }) {
   const [token, setDraft] = useState("");
+  const [demo, setDemo] = useState<DemoPerson[]>([]);
+  useEffect(() => {
+    demoPeople().then(setDemo);
+  }, []);
+  // Reads the file again, because a reset since the page loaded replaced the tokens.
+  const enter = async (shown: DemoPerson) => {
+    const now = await demoPeople();
+    onToken((now.find((p) => p.name === shown.name) ?? shown).token);
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     onToken(token.trim());
   };
   return (
     <main>
+      {demo.length > 0 && (
+        <section>
+          <h2>Try Spend Guard</h2>
+          <p>Card spends and receipts are checked against company policy. The data is made up and resets every two hours.</p>
+          <ul className="demo">
+            {demo.map((p) => (
+              <li key={p.name}>
+                <button type="button" className="primary" onClick={() => enter(p)}>
+                  Enter as {p.name}
+                </button>
+                <span className="muted">{p.does}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <form onSubmit={submit}>
         <h2>Sign in</h2>
         <label className="stack">

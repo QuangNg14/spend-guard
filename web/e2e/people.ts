@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 // scripts/local.py issues these tokens before the specs run.
-const tokens: Record<string, string> = JSON.parse(process.env.E2E_TOKENS ?? "{}");
+export const tokens: Record<string, string> = JSON.parse(process.env.E2E_TOKENS ?? "{}");
 
 export async function signIn(page: Page, person: string) {
   await page.goto("/");
