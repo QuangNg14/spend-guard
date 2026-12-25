@@ -1,0 +1,87 @@
+# The whole system on one machine, on loopback ports only: the UI on 8080, the dashboard on 3000, Temporal's UI on
+# 8233, traces on 16686 and metrics on 9090. Create sign-in tokens with:
+#   docker compose exec server /app/person -id you@example.test -roles admin,approver
+# Back up with scripts/backup.sh and restore with scripts/restore.sh.
+# Temporal here is a single dev server that keeps its state in a file. Use Temporal Cloud or a real cluster for
+# anything that matters.
+x-app: &app
+  build: .
+  image: spend-guard
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: {options: {max-size: 10m, max-file: "5"}}
+  environment: &env
+    DATABASE_URL: postgres://spend_guard:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/spend_guard?sslmode=disable
+    TEMPORAL_ADDRESS: temporal:7233
+    OPS_ADDR: ":9000"
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    MODEL_URL: ${MODEL_URL:-}
+    MODEL_API_KEY: ${MODEL_API_KEY:-}
+  depends_on:
+    postgres: {condition: service_healthy}
+    temporal: {condition: service_healthy}
+
+services:
+  server:
+    <<: *app
+    environment:
+      <<: *env
+      LISTEN_ADDR: ":8080"
+    ports: ["127.0.0.1:8080:8080"]
+    stop_grace_period: 15s
+  worker:
+    <<: *app
+    command: [/app/worker]
+    stop_grace_period: 15s
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: spend_guard
+      POSTGRES_DB: spend_guard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      # Over TCP, because the image also starts a socket-only server while it initializes.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, spend_guard]
+      interval: 2s
+      retries: 30
+  temporal:
+    # Temporal CLI 1.10.1, the version scripts/local.py uses.
+    image: temporalio/temporal@sha256:b228dadf9cdb6c7c02a1394b89dd76f827aac9760e458fce42f0899a10141225
+    restart: unless-stopped
+    user: "0" # the image's own user cannot write to a new volume
+    command: [server, start-dev, --ip, 0.0.0.0, --db-filename, /data/temporal.db]
+    ports: ["127.0.0.1:8233:8233"]
+    volumes: ["temporal:/data"]
+    healthcheck:
+      test: [CMD, temporal, operator, namespace, describe, default]
+      interval: 2s
+      retries: 30
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    restart: unless-stopped
+    ports: ["127.0.0.1:16686:16686"]
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    image: grafana/grafana:13.4.1
+    restart: unless-stopped
+    environment: # no sign-in, for viewing only: the port is on loopback
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/spend-guard.json
+    volumes: ["./deploy/grafana:/etc/grafana/provisioning:ro"]
+    ports: ["127.0.0.1:3000:3000"]
+
+volumes:
+  postgres:
+  temporal:

@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/QuangNg14/spend-guard/internal/pgtest"
 	"github.com/QuangNg14/spend-guard/policy"
@@ -18,8 +20,9 @@ import (
 )
 
 type caller struct {
-	t   *testing.T
-	url string
+	t     *testing.T
+	url   string
+	token string
 }
 
 func newClient(t *testing.T) (*caller, *Server) {
@@ -27,7 +30,18 @@ func newClient(t *testing.T) (*caller, *Server) {
 	s := &Server{DB: db}
 	srv := httptest.NewServer(s.Routes())
 	t.Cleanup(srv.Close)
-	return &caller{t, srv.URL}, s
+	c := &caller{t: t, url: srv.URL}
+	return c.as(s, "admin@example.test", store.RoleAdmin, store.RoleApprover, store.RoleFinance, store.RoleOperator), s
+}
+
+// as returns a caller signed in as the given person.
+func (c *caller) as(s *Server, id string, roles ...string) *caller {
+	c.t.Helper()
+	token, err := store.IssueToken(context.Background(), s.DB, "test", id, roles, time.Hour)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	return &caller{t: c.t, url: c.url, token: token}
 }
 
 // call sends body as JSON and decodes the response into out when out is not nil.
@@ -35,7 +49,7 @@ func (c *caller) call(method, path string, body, out any) int {
 	c.t.Helper()
 	b, _ := json.Marshal(body)
 	req, _ := http.NewRequest(method, c.url+path, bytes.NewReader(b))
-	req.Header.Set("X-Actor", "admin@example.test")
+	req.Header.Set("Authorization", "Bearer "+c.token)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		c.t.Fatal(err)
@@ -66,6 +80,7 @@ func TestPolicyEditChangesTheNextDecision(t *testing.T) {
 
 	edit := policyEdit{BaseVersion: 1, Policy: policy.Policy{
 		CategoryLimits:       map[string]int64{"meals": 3000, "travel": 50000},
+		MonthlyBudgets:       map[string]int64{},
 		BlockedMerchants:     []string{"Blue Fern Cafe"},
 		ReceiptRequiredCents: 5000,
 	}}
@@ -94,6 +109,7 @@ func TestPolicyEditChangesTheNextDecision(t *testing.T) {
 
 	var trail []store.AuditEntry
 	c.call("GET", "/api/audit", nil, &trail)
+	trail = slices.DeleteFunc(trail, func(e store.AuditEntry) bool { return e.Action == "person.token_issued" })
 	var detail struct{ Before, After policy.Policy }
 	if len(trail) != 1 || trail[0].Actor != "admin@example.test" || trail[0].Action != "policy.update" ||
 		json.Unmarshal(trail[0].Detail, &detail) != nil || detail.Before.Version != 1 || detail.After.CategoryLimits["meals"] != 3000 {
@@ -109,7 +125,7 @@ func TestConcurrentEditsFromTheSameVersionAllowOneWinner(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			edit := policyEdit{BaseVersion: 1, Policy: policy.Policy{CategoryLimits: map[string]int64{"meals": int64(1000 + i)}}}
+			edit := policyEdit{BaseVersion: 1, Policy: policy.Policy{CategoryLimits: map[string]int64{"meals": int64(1000 + i)}, MonthlyBudgets: map[string]int64{}}}
 			codes[i] = c.call("PUT", "/api/policy", edit, nil)
 		}()
 	}
@@ -159,7 +175,7 @@ func TestRetriedTransactionKeepsItsFirstDecision(t *testing.T) {
 		t.Fatalf("created = %d, want 1 (codes %v)", created, codes)
 	}
 
-	edit := policyEdit{BaseVersion: 1, Policy: policy.Policy{CategoryLimits: map[string]int64{"travel": 100}}}
+	edit := policyEdit{BaseVersion: 1, Policy: policy.Policy{CategoryLimits: map[string]int64{"travel": 100}, MonthlyBudgets: map[string]int64{}}}
 	if code := c.call("PUT", "/api/policy", edit, nil); code != 200 {
 		t.Fatalf("policy edit status %d", code)
 	}
@@ -188,29 +204,19 @@ func TestRejectsInvalidRequests(t *testing.T) {
 		"missing id":         {"POST", "/api/transactions", spend("", "Cafe", "meals", 100)},
 		"lowercase currency": {"POST", "/api/transactions", transactionRequest{ID: "c", Spend: policy.Spend{Merchant: "Cafe", Category: "meals", AmountCents: 1, Currency: "usd"}}},
 		"unknown field":      {"POST", "/api/transactions", map[string]any{"id": "u", "amount": 5}},
-		"uppercase category": {"PUT", "/api/policy", policyEdit{BaseVersion: 1, Policy: policy.Policy{CategoryLimits: map[string]int64{"Meals": 1}}}},
+		"uppercase category": {"PUT", "/api/policy", policyEdit{BaseVersion: 1, Policy: policy.Policy{CategoryLimits: map[string]int64{"Meals": 1}, MonthlyBudgets: map[string]int64{}}}},
 	}
 	for name, tc := range cases {
 		if code := c.call(tc.method, tc.path, tc.body, nil); code != 400 {
 			t.Errorf("%s: status %d, want 400", name, code)
 		}
 	}
-
-	req, _ := http.NewRequest("PUT", c.url+"/api/policy", strings.NewReader(`{"baseVersion":1,"categoryLimits":{"meals":1}}`))
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != 400 {
-		t.Errorf("missing X-Actor: status %d, want 400", resp.StatusCode)
-	}
 }
 
 func TestHistoryTablesAreAppendOnly(t *testing.T) {
 	c, s := newClient(t)
 	c.call("POST", "/api/transactions", spend("a1", "Blue Fern Cafe", "meals", 1000), nil)
-	c.call("PUT", "/api/policy", policyEdit{BaseVersion: 1, Policy: policy.Policy{CategoryLimits: map[string]int64{"meals": 1}}}, nil)
+	c.call("PUT", "/api/policy", policyEdit{BaseVersion: 1, Policy: policy.Policy{CategoryLimits: map[string]int64{"meals": 1}, MonthlyBudgets: map[string]int64{}}}, nil)
 	for _, stmt := range []string{
 		`UPDATE ledger_entries SET amount_cents = 1`,
 		`DELETE FROM ledger_entries`,

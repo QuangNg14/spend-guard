@@ -51,6 +51,46 @@ func CreateExpense(ctx context.Context, db *pgxpool.Pool, id, employee, text str
 	return false, nil
 }
 
+// Statuses of an expense that still has work to do: the system's, and a person's.
+var (
+	SystemStatuses = []string{"submitted", "approved"}
+	PeopleStatuses = []string{"needs_approval", "escalated"}
+)
+
+// Untouched lists the expenses in the given statuses that have not changed for longer than age, oldest first.
+func Untouched(ctx context.Context, db *pgxpool.Pool, statuses []string, age time.Duration) ([]string, error) {
+	rows, err := db.Query(ctx, `
+		SELECT id FROM expenses
+		WHERE status IN ('submitted', 'needs_approval', 'escalated', 'approved') AND status = ANY($1)
+		  AND updated_at < now() - $2::interval
+		ORDER BY updated_at`, statuses, age)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// OpenExpenses counts the expenses in each unfinished status, and how many the system rather than a person has left
+// untouched for an hour.
+func OpenExpenses(ctx context.Context, db *pgxpool.Pool) (byStatus map[string]int64, stuck int64, err error) {
+	byStatus = map[string]int64{"submitted": 0, "needs_approval": 0, "escalated": 0, "approved": 0}
+	rows, err := db.Query(ctx, `
+		SELECT status, count(*),
+		       count(*) FILTER (WHERE status IN ('submitted', 'approved') AND updated_at < now() - interval '1 hour')
+		FROM expenses WHERE status IN ('submitted', 'needs_approval', 'escalated', 'approved') GROUP BY status`)
+	if err != nil {
+		return nil, 0, err
+	}
+	var status string
+	var n, late int64
+	_, err = pgx.ForEachRow(rows, []any{&status, &n, &late}, func() error {
+		byStatus[status] = n
+		stuck += late
+		return nil
+	})
+	return byStatus, stuck, err
+}
+
 func ReceiptText(ctx context.Context, db *pgxpool.Pool, id string) (string, error) {
 	var text string
 	err := db.QueryRow(ctx, `SELECT receipt_text FROM expenses WHERE id = $1`, id).Scan(&text)
@@ -67,30 +107,33 @@ func SaveExtraction(ctx context.Context, db *pgxpool.Pool, id string, x receipt.
 	return err
 }
 
-// DecideExpense evaluates the spend once; a retry returns the recorded decision even if the policy changed since.
+// DecideExpense evaluates the spend once; a retry returns the recorded decision even if the policy changed since,
+// or approved if a person has approved the expense since.
 func DecideExpense(ctx context.Context, db *pgxpool.Pool, id string, s policy.Spend) (policy.Decision, error) {
-	tx, err := db.Begin(ctx)
+	tx, err := db.BeginTx(ctx, decisionTx)
 	if err != nil {
 		return policy.Decision{}, err
 	}
 	defer tx.Rollback(ctx)
 
 	var d policy.Decision
+	var status string
 	var outcome *string
 	var version *int64
-	if err := tx.QueryRow(ctx, `SELECT outcome, reasons, policy_version FROM expenses WHERE id = $1 FOR UPDATE`, id).
-		Scan(&outcome, &d.Reasons, &version); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT status, outcome, reasons, policy_version FROM expenses WHERE id = $1 FOR UPDATE`, id).
+		Scan(&status, &outcome, &d.Reasons, &version); err != nil {
 		return d, err
 	}
 	if outcome != nil {
 		d.Outcome, d.PolicyVersion = policy.Outcome(*outcome), *version
+		if status == "approved" {
+			d.Outcome = policy.Approved
+		}
 		return d, nil
 	}
-	p, err := CurrentPolicy(ctx, tx)
-	if err != nil {
+	if d, err = decide(ctx, tx, s); err != nil {
 		return d, err
 	}
-	d = policy.Evaluate(p, s)
 	if _, err := tx.Exec(ctx, `
 		UPDATE expenses SET category = $2, outcome = $3, reasons = $4, policy_version = $5, status = $3, updated_at = now()
 		WHERE id = $1`, id, s.Category, d.Outcome, d.Reasons, d.PolicyVersion); err != nil {
@@ -194,8 +237,9 @@ func scanExpense(row pgx.Row) (Expense, error) {
 	return e, nil
 }
 
-func RecentExpenses(ctx context.Context, db *pgxpool.Pool, limit int) ([]Expense, error) {
-	rows, err := db.Query(ctx, expenseColumns+` ORDER BY created_at DESC, id LIMIT $1`, limit)
+// RecentExpenses returns the newest expenses, only the given employee's unless employee is empty.
+func RecentExpenses(ctx context.Context, db *pgxpool.Pool, employee string, limit int) ([]Expense, error) {
+	rows, err := db.Query(ctx, expenseColumns+` WHERE $1 = '' OR lower(employee) = lower($1) ORDER BY created_at DESC, id LIMIT $2`, employee, limit)
 	if err != nil {
 		return nil, err
 	}

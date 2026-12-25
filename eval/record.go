@@ -89,7 +89,7 @@ func WriteRecording(path string, rec Recording) error {
 // Replay scores one recorded conversation for a case.
 func Replay(ctx context.Context, c Case, rec Recording, temperature float64, seed int) (Result, error) {
 	rp := &Replayer{Turns: rec.Turns}
-	a := receipt.Agent{Model: rp, ModelName: rec.Model, Policy: FixedPolicy, Temperature: temperature, Seed: seed}
+	a := receipt.Agent{Model: rp, ModelName: rec.Model, Check: CheckPolicy, Temperature: temperature, Seed: seed}
 	x, err := a.Extract(ctx, c.Text)
 	if errors.Is(err, ErrStaleRecording) {
 		return Result{}, fmt.Errorf("%s: %w", c.ID, err)
@@ -109,5 +109,7 @@ func Replay(ctx context.Context, c Case, rec Recording, temperature float64, see
 	return r, nil
 }
 
-// FixedPolicy is the check_policy source during evaluation.
-func FixedPolicy(context.Context) (policy.Policy, error) { return Policy, nil }
+// CheckPolicy answers check_policy during evaluation.
+func CheckPolicy(_ context.Context, s policy.Spend) (policy.Decision, error) {
+	return policy.Evaluate(Policy, s, 0), nil
+}

@@ -1,4 +1,5 @@
-// Command loadtest measures POST /api/transactions latency at a fixed concurrency.
+// Command loadtest measures POST /api/transactions latency at a fixed concurrency. SPEND_GUARD_TOKEN must hold
+// an admin's token.
 package main
 
 import (
@@ -9,9 +10,12 @@ import (
 	"log"
 	"math/rand/v2"
 	"net/http"
+	"os"
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/QuangNg14/spend-guard/policy"
 )
 
 var spends = []struct {
@@ -29,10 +33,16 @@ func main() {
 	url := flag.String("url", "http://127.0.0.1:8080", "server base URL")
 	n := flag.Int("n", 2000, "measured requests")
 	c := flag.Int("c", 16, "concurrent clients")
+	budget := flag.Int64("budget", 0, "first give every category this monthly budget in dollars; 0 changes nothing")
 	flag.Parse()
 
 	run := time.Now().UnixNano()
 	client := &http.Client{Transport: &http.Transport{MaxIdleConnsPerHost: *c}}
+	if *budget > 0 {
+		if err := setBudgets(client, *url, *budget*100); err != nil {
+			log.Fatal(err)
+		}
+	}
 	send := func(i int) (time.Duration, string) {
 		r := rand.New(rand.NewPCG(uint64(i), 7))
 		s := spends[r.IntN(len(spends))]
@@ -40,8 +50,13 @@ func main() {
 			"id": fmt.Sprintf("load-%d-%d", run, i), "merchant": s.merchant, "category": s.category,
 			"amountCents": 100 + r.Int64N(s.maxCents), "currency": "USD",
 		})
+		req, err := http.NewRequest("POST", *url+"/api/transactions", bytes.NewReader(body))
+		if err != nil {
+			log.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+os.Getenv("SPEND_GUARD_TOKEN"))
 		start := time.Now()
-		resp, err := client.Post(*url+"/api/transactions", "application/json", bytes.NewReader(body))
+		resp, err := client.Do(req)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -92,4 +107,38 @@ func main() {
 	}
 	fmt.Printf("concurrency %d, %d requests: p50 %s, p95 %s, p99 %s, %.0f requests/s; outcomes %v\n",
 		*c, *n, at(0.50), at(0.95), at(0.99), float64(*n)/wall.Seconds(), outcomes)
+}
+
+func setBudgets(client *http.Client, url string, cents int64) error {
+	do := func(method string, in, out any) error {
+		body, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		req, err := http.NewRequest(method, url+"/api/policy", bytes.NewReader(body))
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Authorization", "Bearer "+os.Getenv("SPEND_GUARD_TOKEN"))
+		resp, err := client.Do(req)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return fmt.Errorf("%s policy: status %d", method, resp.StatusCode)
+		}
+		return json.NewDecoder(resp.Body).Decode(out)
+	}
+	var p policy.Policy
+	if err := do("GET", nil, &p); err != nil {
+		return err
+	}
+	for category := range p.CategoryLimits {
+		p.MonthlyBudgets[category] = cents
+	}
+	return do("PUT", struct {
+		BaseVersion int64 `json:"baseVersion"`
+		policy.Policy
+	}{p.Version, p}, &p)
 }

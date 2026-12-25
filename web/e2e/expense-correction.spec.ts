@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./people";
 
 const missedTip = `HARBOR DELI
 9 Market St, Seattle WA
@@ -15,7 +16,7 @@ TIP                                 2.71
 AMOUNT CHARGED                     16.27`;
 
 test("an operator corrects a mis-extracted total with a reversal and a new entry", async ({ page }) => {
-  await page.goto("/");
+  await signIn(page, "dana");
   await page.getByRole("button", { name: "Expenses" }).click();
   await page.getByLabel("Receipt text").fill(missedTip);
   await page.getByRole("button", { name: "Submit expense" }).click();
@@ -25,7 +26,8 @@ test("an operator corrects a mis-extracted total with a reversal and a new entry
   await expect(expense.getByRole("row")).toHaveCount(1);
   await expect(expense.getByRole("row")).toContainText("$13.56 USD");
 
-  await page.getByLabel("Acting as").fill("ops@example.test");
+  await signIn(page, "ops");
+  await page.getByRole("row").filter({ hasText: "$13.56" }).first().getByRole("button", { name: "Open" }).click();
   await page.getByLabel("Corrected amount").fill("16.27");
   await page.getByLabel("Reason").fill("tip on the customer copy was missed");
   await page.getByRole("button", { name: "Reverse and repost" }).click();

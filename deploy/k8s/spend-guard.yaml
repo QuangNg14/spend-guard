@@ -1,0 +1,155 @@
+# The server and the worker. PostgreSQL and Temporal run elsewhere: use managed ones, or dev-dependencies.yaml to try
+# this on a test cluster. Both read this Secret, which holds DATABASE_URL and Temporal's own settings:
+#
+#   kubectl create secret generic spend-guard \
+#     --from-literal=DATABASE_URL='postgres://spend_guard:PASSWORD@HOST:5432/spend_guard?sslmode=verify-full' \
+#     --from-literal=TEMPORAL_ADDRESS=HOST:7233
+#
+# Add TEMPORAL_NAMESPACE and TEMPORAL_API_KEY for Temporal Cloud, and MODEL_URL and MODEL_API_KEY for the receipt agent.
+# Put an Ingress or a load balancer that terminates TLS in front of the spend-guard Service.
+#
+# Whichever server starts first applies new migrations while the others wait. They only add to the schema, so the old
+# version keeps working during a rollout.
+apiVersion: v1
+kind: Service
+metadata:
+  name: spend-guard
+spec:
+  selector: {app: spend-guard, role: server}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spend-guard-server
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate: {maxUnavailable: 0}
+  selector:
+    matchLabels: {app: spend-guard, role: server}
+  template:
+    metadata:
+      labels: {app: spend-guard, role: server}
+      annotations: {prometheus.io/scrape: "true", prometheus.io/port: "9000"}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: {type: RuntimeDefault}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app: spend-guard, role: server}
+      containers:
+        - name: server
+          image: spend-guard:latest # build it and push it to a registry the cluster can pull from
+          imagePullPolicy: IfNotPresent
+          envFrom: [{secretRef: {name: spend-guard}}]
+          env:
+            - {name: LISTEN_ADDR, value: ":8080"}
+            - {name: OPS_ADDR, value: ":9000"}
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: ops, containerPort: 9000}
+          startupProbe: # the first start waits for migrations
+            httpGet: {path: /healthz, port: ops}
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /readyz, port: ops}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /healthz, port: ops}
+            periodSeconds: 10
+          lifecycle:
+            preStop:
+              sleep: {seconds: 5} # keep serving until the Service stops sending requests here
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spend-guard-worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: spend-guard, role: worker}
+  template:
+    metadata:
+      labels: {app: spend-guard, role: worker}
+      annotations: {prometheus.io/scrape: "true", prometheus.io/port: "9000"}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: worker
+          image: spend-guard:latest
+          imagePullPolicy: IfNotPresent
+          command: [/app/worker]
+          envFrom: [{secretRef: {name: spend-guard}}]
+          env: [{name: OPS_ADDR, value: ":9000"}]
+          ports: [{name: ops, containerPort: 9000}]
+          startupProbe:
+            httpGet: {path: /healthz, port: ops}
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /readyz, port: ops}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /healthz, port: ops}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: spend-guard-server
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {app: spend-guard, role: server}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: spend-guard-worker
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {app: spend-guard, role: worker}
+---
+# Nothing calls a worker except whatever reads its metrics.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: spend-guard
+spec:
+  podSelector:
+    matchLabels: {app: spend-guard}
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{port: http}, {port: ops}]

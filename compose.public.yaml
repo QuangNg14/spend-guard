@@ -1,0 +1,21 @@
+# Puts the app on the internet from one machine. The proxy gets and renews a certificate for DOMAIN, which must already
+# point at the machine; only ports 80 and 443 are open, and everything else stays on loopback.
+#   DOMAIN=spend.example.com docker compose -f compose.yaml -f compose.public.yaml up -d --build
+services:
+  proxy:
+    image: caddy:2.11.9-alpine
+    command:
+      - caddy
+      - reverse-proxy
+      - --from=${DOMAIN:?set DOMAIN}
+      - --to=server:8080
+      - "--header-down=Strict-Transport-Security: max-age=31536000"
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    ports: ["80:80", "443:443"]
+    volumes: ["caddy:/data"] # the certificate and its key
+    depends_on: [server]
+
+volumes:
+  caddy:

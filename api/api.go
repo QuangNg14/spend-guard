@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"strings"
@@ -14,9 +14,11 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.temporal.io/sdk/client"
+	"golang.org/x/time/rate"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/QuangNg14/spend-guard/internal/telemetry"
 	"github.com/QuangNg14/spend-guard/policy"
 	"github.com/QuangNg14/spend-guard/store"
 )
@@ -27,30 +29,55 @@ type Server struct {
 	TaskQueue         string
 	ApprovalTimeout   time.Duration
 	EscalationTimeout time.Duration
+	RateLimit         float64 // requests per second for each caller; zero means no limit
+
+	limits limiter
 }
 
 func (s *Server) Routes() http.Handler {
+	s.limits = limiter{perSecond: s.RateLimit, callers: map[string]*rate.Limiter{}}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/policy", s.getPolicy)
-	mux.HandleFunc("PUT /api/policy", s.putPolicy)
-	mux.HandleFunc("POST /api/transactions", s.postTransaction)
-	mux.HandleFunc("GET /api/transactions", s.listTransactions)
-	mux.HandleFunc("POST /api/expenses", s.postExpense)
-	mux.HandleFunc("GET /api/expenses", s.listExpenses)
-	mux.HandleFunc("GET /api/expenses/{id}", s.getExpense)
-	mux.HandleFunc("POST /api/expenses/{id}/approval", s.approveExpense)
-	mux.HandleFunc("POST /api/expenses/{id}/corrections", s.correctExpense)
-	mux.HandleFunc("GET /api/ledger", s.listLedger)
-	mux.HandleFunc("GET /api/audit", s.listAudit)
+	mux.HandleFunc("GET /api/me", s.signedIn(s.me))
+	mux.HandleFunc("GET /api/policy", s.signedIn(s.getPolicy))
+	mux.HandleFunc("PUT /api/policy", s.signedIn(s.putPolicy, store.RoleAdmin))
+	mux.HandleFunc("GET /api/budgets", s.signedIn(s.listBudgets, store.RoleAdmin, store.RoleFinance))
+	mux.HandleFunc("POST /api/transactions", s.signedIn(s.postTransaction, store.RoleAdmin))
+	mux.HandleFunc("GET /api/transactions", s.signedIn(s.listTransactions, store.RoleAdmin, store.RoleFinance))
+	mux.HandleFunc("POST /api/expenses", s.signedIn(s.postExpense))
+	mux.HandleFunc("GET /api/expenses", s.signedIn(s.listExpenses))
+	mux.HandleFunc("GET /api/expenses/{id}", s.signedIn(s.getExpense))
+	mux.HandleFunc("POST /api/expenses/{id}/approval", s.signedIn(s.approveExpense, store.RoleApprover, store.RoleFinance))
+	mux.HandleFunc("POST /api/expenses/{id}/corrections", s.signedIn(s.correctExpense, store.RoleOperator))
+	mux.HandleFunc("GET /api/ledger", s.signedIn(s.listLedger, store.RoleAdmin, store.RoleFinance))
+	mux.HandleFunc("GET /api/audit", s.signedIn(s.listAudit, store.RoleAdmin, store.RoleFinance))
 	mux.HandleFunc("POST /v1/policy-checks", s.v1(ScopeCheckPolicy, s.v1CheckPolicy))
 	mux.HandleFunc("POST /v1/expenses", s.v1(ScopeSubmitExpense, s.v1SubmitExpense))
-	mux.Handle("GET /", http.FileServer(http.Dir("web/dist")))
+	mux.Handle("GET /", page(http.FileServer(http.Dir("web/dist"))))
 	return mux
 }
 
-func (s *Server) getPolicy(w http.ResponseWriter, r *http.Request) {
+// page adds the headers that keep another site from running script in the UI, where the sign-in token lives, or
+// from framing it to trick someone into approving an expense.
+func page(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		if r.TLS != nil {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) getPolicy(w http.ResponseWriter, r *http.Request, _ store.Person) {
 	p, err := store.CurrentPolicy(r.Context(), s.DB)
 	reply(w, http.StatusOK, p, err)
+}
+
+func (s *Server) listBudgets(w http.ResponseWriter, r *http.Request, _ store.Person) {
+	uses, err := store.Budgets(r.Context(), s.DB)
+	reply(w, http.StatusOK, uses, err)
 }
 
 type policyEdit struct {
@@ -58,18 +85,13 @@ type policyEdit struct {
 	policy.Policy
 }
 
-func (s *Server) putPolicy(w http.ResponseWriter, r *http.Request) {
-	actor := strings.TrimSpace(r.Header.Get("X-Actor"))
-	if actor == "" {
-		fail(w, http.StatusBadRequest, "X-Actor header is required")
-		return
-	}
+func (s *Server) putPolicy(w http.ResponseWriter, r *http.Request, p store.Person) {
 	var edit policyEdit
 	if !decode(w, r, &edit) {
 		return
 	}
-	p, err := store.SavePolicy(r.Context(), s.DB, actor, edit.BaseVersion, edit.Policy)
-	reply(w, http.StatusOK, p, err)
+	saved, err := store.SavePolicy(r.Context(), s.DB, p.ID, edit.BaseVersion, edit.Policy)
+	reply(w, http.StatusOK, saved, err)
 }
 
 type transactionRequest struct {
@@ -79,7 +101,7 @@ type transactionRequest struct {
 
 var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
 
-func (s *Server) postTransaction(w http.ResponseWriter, r *http.Request) {
+func (s *Server) postTransaction(w http.ResponseWriter, r *http.Request, _ store.Person) {
 	var req transactionRequest
 	if !decode(w, r, &req) {
 		return
@@ -98,22 +120,24 @@ func (s *Server) postTransaction(w http.ResponseWriter, r *http.Request) {
 		status := http.StatusCreated
 		if replayed {
 			status = http.StatusOK
+		} else if err == nil {
+			telemetry.Decision(r.Context(), "card", string(t.Decision.Outcome))
 		}
 		reply(w, status, t, err)
 	}
 }
 
-func (s *Server) listTransactions(w http.ResponseWriter, r *http.Request) {
+func (s *Server) listTransactions(w http.ResponseWriter, r *http.Request, _ store.Person) {
 	ts, err := store.RecentTransactions(r.Context(), s.DB, 20)
 	reply(w, http.StatusOK, ts, err)
 }
 
-func (s *Server) listLedger(w http.ResponseWriter, r *http.Request) {
+func (s *Server) listLedger(w http.ResponseWriter, r *http.Request, _ store.Person) {
 	es, err := store.RecentLedger(r.Context(), s.DB, 50)
 	reply(w, http.StatusOK, es, err)
 }
 
-func (s *Server) listAudit(w http.ResponseWriter, r *http.Request) {
+func (s *Server) listAudit(w http.ResponseWriter, r *http.Request, _ store.Person) {
 	es, err := store.RecentAudit(r.Context(), s.DB, 50)
 	reply(w, http.StatusOK, es, err)
 }
@@ -141,7 +165,7 @@ func reply(w http.ResponseWriter, status int, v any, err error) {
 	case errors.Is(err, store.ErrStale), errors.Is(err, store.ErrConflict):
 		fail(w, http.StatusConflict, err.Error())
 	default:
-		log.Printf("request failed: %s", errorCategory(err))
+		slog.Error("request failed", "error", errorCategory(err))
 		fail(w, http.StatusInternalServerError, "internal error")
 	}
 }

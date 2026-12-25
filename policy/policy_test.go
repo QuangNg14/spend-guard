@@ -44,9 +44,40 @@ func TestEvaluate(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			d := Evaluate(p, tt.spend)
+			d := Evaluate(p, tt.spend, 0)
 			if d.Outcome != tt.outcome || d.ReceiptRequired != tt.receipt || !slices.Equal(d.Reasons, tt.reasons) || d.PolicyVersion != 7 {
 				t.Fatalf("got %+v, want outcome=%s receipt=%v reasons=%q version=7", d, tt.outcome, tt.receipt, tt.reasons)
+			}
+		})
+	}
+}
+
+func TestMonthlyBudget(t *testing.T) {
+	p := Policy{CategoryLimits: map[string]int64{"meals": 7500, "travel": 50000}, MonthlyBudgets: map[string]int64{"meals": 10000}, ReceiptRequiredCents: 1<<63 - 1}
+	tests := []struct {
+		name    string
+		spend   Spend
+		spent   int64
+		outcome Outcome
+		reasons []string
+	}{
+		{"exactly what is left", Spend{"Harbor Deli", "meals", 4000, "USD", ""}, 6000, Approved, []string{"within the meals limit of $75.00"}},
+		{"one cent more than is left", Spend{"Harbor Deli", "meals", 4001, "USD", ""}, 6000, NeedsApproval,
+			[]string{"only $40.00 of the $100.00 monthly meals budget is left"}},
+		{"already over, after a person approved more", Spend{"Harbor Deli", "meals", 1, "USD", ""}, 12000, NeedsApproval,
+			[]string{"only $0.00 of the $100.00 monthly meals budget is left"}},
+		{"both limits give a reason", Spend{"Harbor Deli", "meals", 8000, "USD", ""}, 6000, NeedsApproval,
+			[]string{"$80.00 exceeds the meals limit of $75.00", "only $40.00 of the $100.00 monthly meals budget is left"}},
+		{"no budget for the category", Spend{"Skyline Air", "travel", 40000, "USD", ""}, 1 << 60, Approved, []string{"within the travel limit of $500.00"}},
+		{"foreign currency is not counted", Spend{"Cafe Lumiere", "meals", 9000, "EUR", ""}, 6000, NeedsApproval,
+			[]string{"EUR spend needs review because limits are in USD"}},
+		{"no overflow", Spend{"Harbor Deli", "meals", 1<<63 - 2, "USD", ""}, 6000, NeedsApproval,
+			[]string{"$92233720368547758.06 exceeds the meals limit of $75.00", "only $40.00 of the $100.00 monthly meals budget is left"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if d := Evaluate(p, tt.spend, tt.spent); d.Outcome != tt.outcome || !slices.Equal(d.Reasons, tt.reasons) {
+				t.Fatalf("got %+v, want %s %q", d, tt.outcome, tt.reasons)
 			}
 		})
 	}
@@ -62,6 +93,8 @@ func TestValidate(t *testing.T) {
 		"uppercase":         {CategoryLimits: map[string]int64{"Meals": 1}},
 		"negative limit":    {CategoryLimits: map[string]int64{"meals": -1}},
 		"blank merchant":    {CategoryLimits: map[string]int64{"meals": 1}, BlockedMerchants: []string{" "}},
+		"negative budget":   {CategoryLimits: map[string]int64{"meals": 1}, MonthlyBudgets: map[string]int64{"meals": -1}},
+		"budget, no limit":  {CategoryLimits: map[string]int64{"meals": 1}, MonthlyBudgets: map[string]int64{"travel": 1}},
 		"negative receipts": {CategoryLimits: map[string]int64{"meals": 1}, ReceiptRequiredCents: -1},
 	}
 	for name, p := range bad {

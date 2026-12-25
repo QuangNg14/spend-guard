@@ -129,7 +129,7 @@ In your first reply, call both tools: lookup_merchant_category with the merchant
 type Agent struct {
 	Model       Model
 	ModelName   string
-	Policy      func(context.Context) (policy.Policy, error)
+	Check       func(context.Context, policy.Spend) (policy.Decision, error)
 	Temperature float64
 	Seed        int
 }
@@ -189,12 +189,11 @@ func (a Agent) runTool(ctx context.Context, call ToolCall) string {
 			out = map[string]any{"merchant": args.Merchant, "category": category}
 		}
 	case "check_policy":
-		p, err := a.Policy(ctx)
+		s := Fields{Merchant: args.Merchant, Currency: strings.ToUpper(args.Currency), TotalCents: args.AmountCents}.Spend()
+		d, err := a.Check(ctx, s)
 		if err != nil {
 			return `{"error": "policy unavailable"}`
 		}
-		s := Fields{Merchant: args.Merchant, Currency: strings.ToUpper(args.Currency), TotalCents: args.AmountCents}.Spend()
-		d := policy.Evaluate(p, s)
 		out = map[string]any{"category": s.Category, "outcome": d.Outcome, "reasons": d.Reasons}
 	default:
 		out = map[string]any{"error": "unknown tool " + call.Function.Name}
