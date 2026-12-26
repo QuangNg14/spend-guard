@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { signIn } from "./people";
 
 const missedTip = `HARBOR DELI
@@ -28,6 +28,9 @@ test("an operator corrects a mis-extracted total with a reversal and a new entry
 
   await signIn(page, "ops");
   await page.getByRole("row").filter({ hasText: "$13.56" }).first().getByRole("button", { name: "Open" }).click();
+  // The form stays inside its panel.
+  const edge = async (l: Locator) => l.evaluate((e) => e.getBoundingClientRect().right);
+  expect(await edge(page.getByRole("group", { name: "Correct extracted fields" }))).toBeLessThan(await edge(expense));
   await page.getByLabel("Corrected amount").fill("16.27");
   await page.getByLabel("Reason").fill("tip on the customer copy was missed");
   await page.getByRole("button", { name: "Reverse and repost" }).click();

@@ -1,0 +1,15 @@
+
+Spend Guard is running with made-up data. In the PORTS tab, open these in the browser:
+
+  80     the app: enter as an employee, a manager or an admin with one click
+  3000   Grafana: decisions, budgets, latency and waiting expenses
+  8233   Temporal: every step of each expense's workflow
+  16686  Jaeger: one trace from the request to the ledger entry
+
+Something to try: as the employee, submit a receipt that is over the limit. Sign out, approve it as the manager,
+then read the ledger as the admin.
+
+  scripts/demo.sh        start over with new data
+  docker compose -p spend-guard-demo kill worker     then submit a receipt: it waits, and finishes once you run
+  docker compose -p spend-guard-demo start worker
+
