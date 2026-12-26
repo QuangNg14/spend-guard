@@ -62,6 +62,7 @@ h2 {
 }
 
 fieldset {
+  min-width: 0; /* otherwise it grows with its fields, past the edge of a narrow column */
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
@@ -111,7 +112,7 @@ legend {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -125,6 +126,7 @@ legend {
 
 input,
 textarea {
+  min-width: 0;
   font: inherit;
   padding: 6px 8px;
   border: 1px solid var(--line);
@@ -307,7 +309,7 @@ fieldset.correction {
 }
 
 fieldset.correction .grid {
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 label.stack {
@@ -354,16 +356,8 @@ label.stack {
     padding: 0 16px;
   }
 
-  fieldset {
-    min-width: 0;
-  }
-
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .grid input {
-    min-width: 0;
   }
 
   .two {

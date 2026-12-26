@@ -32,6 +32,10 @@ PostgreSQL holds everything that must survive. Temporal holds only the waiting a
 
 ## Try it
 
+**In the browser**, with nothing to install: [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/QuangNg14/spend-guard?quickstart=1)
+
+It starts the whole system with sample data in a few minutes, on your own free GitHub allowance. When the PORTS tab lists port 80, open it and enter as an employee, a manager or an admin with one click. Only you can reach it. Delete the codespace afterwards.
+
 **With Docker only**, the whole system:
 
 ```sh
@@ -249,7 +253,7 @@ A backup holds receipts and token hashes, so only its owner can read it. Restore
 
 ### CI
 
-Every push runs formatting, vet, staticcheck, `govulncheck`, `npm audit`, the receipt evaluation gate, every integration test under the race detector, the browser tests, the alert rules' own tests, the Compose smoke test with its restore, and the Kubernetes smoke test.
+Every push runs formatting, vet, staticcheck, `govulncheck`, `npm audit`, the receipt evaluation gate, every integration test under the race detector, the browser tests, the alert rules' own tests, the Compose smoke test with its restore, and the Kubernetes smoke test. When the containers change, it also starts the codespace and signs in.
 
 ## Decision latency
 

@@ -45,7 +45,7 @@ function SignIn({ error, onToken }: { error: string; onToken: (token: string) =>
       {demo.length > 0 && (
         <section>
           <h2>Try Spend Guard</h2>
-          <p>Card spends and receipts are checked against company policy. The data is made up and resets every two hours.</p>
+          <p>Card spends and receipts are checked against company policy. The data is made up, and your changes are temporary.</p>
           <ul className="demo">
             {demo.map((p) => (
               <li key={p.name}>
